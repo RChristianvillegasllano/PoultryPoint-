@@ -1,0 +1,49 @@
+"""Persistent application records."""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger, CheckConstraint, DateTime, Float, Identity, Index, String, Text,
+    UniqueConstraint, func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class TelemetryReading(Base):
+    __tablename__ = "telemetry_readings"
+    __table_args__ = (
+        CheckConstraint("humidity BETWEEN 0 AND 100", name="ck_telemetry_humidity"),
+        CheckConstraint("sound BETWEEN 0 AND 100", name="ck_telemetry_sound"),
+        CheckConstraint("movement BETWEEN 0 AND 100", name="ck_telemetry_movement"),
+        Index("ix_telemetry_house_recorded_at", "house_id", "recorded_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    house_id: Mapped[str] = mapped_column(Text)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    temperature: Mapped[float] = mapped_column(Float)
+    humidity: Mapped[float] = mapped_column(Float)
+    sound: Mapped[int]
+    movement: Mapped[int]
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "email IS NOT NULL OR phone_number IS NOT NULL", name="ck_users_contact_required"
+        ),
+        UniqueConstraint("email", name="uq_users_email"),
+        UniqueConstraint("phone_number", name="uq_users_phone_number"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(150))
+    email: Mapped[str | None] = mapped_column(String(254))
+    phone_number: Mapped[str | None] = mapped_column(String(13))
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
