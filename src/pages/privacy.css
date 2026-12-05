@@ -1,0 +1,191 @@
+.pp {
+  --pp-ink: var(--ink);
+  --pp-mut: var(--mut);
+  --pp-line: var(--ln, var(--line));
+  --pp-card: var(--s1, var(--surface));
+  --pp-accent: var(--g, var(--ok));
+  color: var(--pp-ink);
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.lp-page .pp {
+  --pp-ink: var(--ink-lp);
+  --pp-mut: var(--mut-lp);
+  --pp-line: var(--ln-lp);
+  --pp-card: var(--s1-lp);
+  --pp-accent: var(--g-lp);
+}
+
+.pp-lead {
+  margin: 0 0 1.25rem;
+  font-size: 1.05rem;
+  color: var(--pp-mut);
+}
+
+.pp-updated {
+  display: inline-block;
+  margin: 0 0 0.85rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--pp-line);
+  background: var(--pp-card);
+  color: var(--pp-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.pp h2 {
+  margin: 1.75rem 0 0.55rem;
+  font-size: 1.35rem;
+  color: var(--pp-ink);
+}
+
+.pp p,
+.pp li {
+  color: var(--pp-ink);
+}
+
+.pp p {
+  margin: 0 0 0.75rem;
+}
+
+.pp ul {
+  margin: 0 0 0.9rem;
+  padding-left: 1.15rem;
+}
+
+.pp li {
+  margin: 0.35rem 0;
+}
+
+.pp li strong,
+.pp p strong {
+  font-weight: 700;
+}
+
+.pp a {
+  color: var(--pp-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pp-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pp-toc a {
+  display: inline-block;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--pp-line);
+  background: var(--pp-card);
+  text-decoration: none;
+  font-size: 0.84rem;
+}
+
+.pp-card {
+  margin-top: 1.5rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1.1rem;
+  border: 1px solid var(--pp-line);
+  background: var(--pp-card);
+}
+
+.pp-card h2 {
+  margin-top: 0;
+}
+
+.privacy-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, #06110c);
+  color: var(--ink, #eaf5ee);
+}
+
+.privacy-sheet-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+  border-bottom: 1px solid var(--ln, rgba(255, 255, 255, 0.1));
+}
+
+.privacy-sheet-bar h1 {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.privacy-back {
+  min-height: 2.5rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink, #eaf5ee) 8%, transparent);
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.privacy-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.privacy-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 3rem;
+  text-align: left;
+  font-weight: 700;
+}
+
+.privacy-row svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+  opacity: 0.7;
+}
+
+.lp-policy {
+  padding: 1.5rem 0 3rem;
+}
+
+.lp-policy-title {
+  font-size: clamp(2.1rem, 5vw, 3.4rem);
+  line-height: 1.05;
+  margin: 0.35rem 0 0.6rem;
+}
+
+.lp-footer a {
+  color: var(--g-lp);
+  font-weight: 700;
+}
+
+.auth-policy-link {
+  color: var(--auth-g);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+}

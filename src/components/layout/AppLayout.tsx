@@ -1,24 +1,14 @@
 import { NavLink, Outlet } from 'react-router'
 import ThemeToggle from '../common/ThemeToggle'
+import { PoultryLogoIcon } from '../common/PoultryLogo'
 
 export default function AppLayout() {
   return (
     <div className="app-container">
       <nav className="side" aria-label="Main">
-        <div className="logo" aria-hidden="true" title="PoultryPoint">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="#4A3300"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 3c-4 0-7 5.5-7 10a7 7 0 0 0 14 0c0-4.5-3-10-7-10z" />
-          </svg>
-        </div>
+        <NavLink to="/" className="logo" aria-label="PoultryPoint Home" title="PoultryPoint">
+          <PoultryLogoIcon size={38} />
+        </NavLink>
 
         {/* Overview (Home) */}
         <NavLink

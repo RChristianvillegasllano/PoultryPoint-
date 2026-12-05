@@ -1,6 +1,7 @@
-import { User, BellRing, Database } from 'lucide-react'
+import { Link } from 'react-router'
+import { User, BellRing, Database, LogOut } from 'lucide-react'
 
-export default function Profile() {
+export default function Profile({ onLogout }: { onLogout: () => void }) {
   return (
     <div className="mon-stack">
       <header className="top">
@@ -14,7 +15,14 @@ export default function Profile() {
           </div>
           <h1>Account & Facility Settings</h1>
           <p>Operator profile, notification preferences, and sensor network parameters</p>
+          <Link to="/privacy" style={{ color: 'var(--ok)', fontWeight: 600, fontSize: '14px' }}>
+            Privacy policy
+          </Link>
         </div>
+        <button type="button" className="btn inline-flex! min-h-12 items-center gap-2" onClick={onLogout}>
+          <LogOut className="size-4" aria-hidden="true" />
+          Log out
+        </button>
       </header>
 
       <div className="dashboard-grid">

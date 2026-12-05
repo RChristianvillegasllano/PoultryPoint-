@@ -3,6 +3,7 @@ import { coops, SOUND_CATEGORIES, ACTIVITY_CATEGORIES, POULTRY_ALERTS } from '..
 import type { CoopData } from '../types/poultryPoint'
 import ThemeToggle from '../components/common/ThemeToggle'
 import { AnimatedNumber } from '../components/common/AnimatedNumber'
+import { PoultryWordmark } from '../components/common/PoultryLogo'
 import { LiveClockBadge } from '../components/dashboard/LiveClockBadge'
 import { LiveWaveformCard } from '../components/dashboard/LiveWaveformCard'
 import { TemperatureSoundChart } from '../components/dashboard/TemperatureSoundChart'
@@ -31,7 +32,9 @@ export default function Home() {
       {/* Top Header */}
       <header className="top">
         <div>
-          <h1>PoultryPoint</h1>
+          <h1>
+            <PoultryWordmark />
+          </h1>
           <p>Sound, behavior and temperature across your coops</p>
         </div>
         <div className="tools">
