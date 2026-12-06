@@ -2,23 +2,30 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PrivacyPolicyContent } from './PrivacyPolicy'
 import { TermsContent } from './TermsPage'
+import AuthBarnRoof from '../components/common/AuthBarnRoof'
+import ProfileFields from '../components/common/ProfileFields'
+import { profileFieldErrors } from '../data/accountProfile'
+import { loginAccount, registerAccount } from '../data/authApi'
+import type { AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
+import { clearDeviceSession, deviceSessionInfo, hasDeviceSession, rememberDeviceSession, restoreDeviceSession } from '../data/deviceSession'
+import type { DeviceSessionInfo } from '../data/deviceSession'
 import './auth.css'
 import './privacy.css'
 
-type View = 'login' | 'signup' | 'forgot' | 'done'
+type View = 'welcome' | 'login' | 'signup' | 'forgot'
 type ContactMode = 'phone' | 'email'
 type Contact = { mode: ContactMode; phone: string; email: string }
 type Look = 'fwd' | 'down'
 type Wing = 'down' | 'hide' | 'peek'
-type Mood = 'idle' | 'oops' | 'yay'
+type Mood = 'idle' | 'oops'
 type LegalDocument = 'terms' | 'privacy'
 
 const emptyContact: Contact = { mode: 'phone', phone: '', email: '' }
-const henSpeech: Record<View, string> = {
-  login: 'Ready to check on your flock?',
-  signup: "Let's get your farm set up!",
-  forgot: "Let's get you back to your flock.",
-  done: "Let's check on your flock!",
+const emptyProfile: AccountProfileInput = { full_name: '', birthdate: '', location: '', farm_name: '' }
+const signupTitles = ['Create your account', 'Profile details', 'Make a password']
+
+function accountContact(contact: Contact): AccountContact {
+  return contact.mode === 'email' ? { email: contact.email.trim() } : { phone_number: contact.phone.trim() }
 }
 
 function nationalNumber(value: string) {
@@ -74,13 +81,8 @@ const IC = {
       <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
     </>
   ),
-  farm: (
-    <>
-      <path d="M3 20V9l9-6 9 6v11z" />
-      <path d="M9 20v-6h6v6" />
-    </>
-  ),
   chevron: <path d="M15 5l-7 7 7 7" />,
+  arrow: <path d="M5 12h13m-6-6 6 6-6 6" />,
 }
 
 const Ic = ({ name }: { name: keyof typeof IC }) => (
@@ -192,55 +194,97 @@ function ContactField({
   )
 }
 
-export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void }) {
-  const [view, setView] = useState<View>('login')
+export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: AuthSession) => void }) {
+  const [view, setView] = useState<View>('welcome')
   const [signupStep, setSignupStep] = useState(1)
+  const [returningToStep, setReturningToStep] = useState(false)
   const [loginContact, setLoginContact] = useState(emptyContact)
   const [signupContact, setSignupContact] = useState(emptyContact)
   const [loginPassword, setLoginPassword] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
-  const [signupName, setSignupName] = useState('')
-  const [farmName, setFarmName] = useState('')
-  const [houses, setHouses] = useState(3)
+  const [signupProfile, setSignupProfile] = useState(emptyProfile)
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [legalDocument, setLegalDocument] = useState<LegalDocument>('terms')
-  const [completedSignup, setCompletedSignup] = useState(false)
+  const [requestError, setRequestError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [pending, setPending] = useState(false)
+  const [remember, setRemember] = useState(false)
+  const [fingerprintLock, setFingerprintLock] = useState(false)
+  const [deviceInfo, setDeviceInfo] = useState<DeviceSessionInfo | null>(null)
+  const [unlockedSession, setUnlockedSession] = useState<AuthSession | null>(null)
+  const [largeText, setLargeText] = useState(false)
   const [look, setLook] = useState<Look>('fwd')
   const [wing, setWing] = useState<Wing>('down')
   const [mood, setMood] = useState<Mood>('idle')
+  const pageRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const focusHeading = useRef(false)
   const invalidInput = useRef('')
+  const submitting = useRef(false)
   const pwStr = passwordStrength(signupPassword)
-  const ringOffset = view === 'signup' ? 100 - signupStep * 33 : view === 'done' ? 0 : 22
+  const working = pending || unlockedSession !== null
+  const lights = unlockedSession ? 6 : view === 'signup' ? signupStep * 2 : view === 'login' ? 2 : 0
+  const title = view === 'signup' ? signupTitles[signupStep - 1]
+    : view === 'login' ? deviceInfo?.firstName ? `Welcome back, ${deviceInfo.firstName}` : 'Welcome back'
+    : view === 'forgot' ? 'Password recovery' : 'Welcome to your farm'
+
+  useEffect(() => {
+    if (!hasDeviceSession()) return
+    let mounted = true
+    void deviceSessionInfo().then((info) => { if (mounted) setDeviceInfo(info) }).catch(() => {})
+    return () => { mounted = false }
+  }, [])
 
   useEffect(() => {
     if (focusHeading.current) {
       focusHeading.current = false
-      headingRef.current?.focus()
+      pageRef.current?.scrollTo({ top: 0 })
+      headingRef.current?.focus({ preventScroll: true })
     }
   }, [view, signupStep])
 
   useEffect(() => {
     if (invalidInput.current) {
-      document.getElementById(invalidInput.current)?.focus()
+      const field = document.getElementById(invalidInput.current)
+      field?.focus({ preventScroll: true })
+      field?.scrollIntoView({ block: 'nearest' })
       invalidInput.current = ''
     }
   }, [errors])
 
+  useEffect(() => {
+    if (!unlockedSession) return
+    const timer = window.setTimeout(() => onAuthSuccess(unlockedSession), 710)
+    return () => window.clearTimeout(timer)
+  }, [onAuthSuccess, unlockedSession])
+
+  useEffect(() => {
+    const revealField = () => {
+      const field = document.activeElement
+      if (!(field instanceof HTMLInputElement) || !pageRef.current?.contains(field)) return
+      if (window.innerHeight <= 540) field.closest('.auth-f, .profile-field')?.scrollIntoView({ block: 'nearest' })
+    }
+    window.addEventListener('resize', revealField)
+    return () => window.removeEventListener('resize', revealField)
+  }, [])
+
   function changeView(next: View) {
     if (next === view) return
     setErrors({})
-    setMood(next === 'done' ? 'yay' : 'idle')
+    setRequestError('')
+    setNotice('')
+    setMood('idle')
     focusHeading.current = true
     setView(next)
   }
 
   function changeSignupStep(step: number) {
     setErrors({})
+    setRequestError('')
     setMood('idle')
+    setReturningToStep(step < signupStep)
     focusHeading.current = true
     setSignupStep(step)
   }
@@ -248,6 +292,7 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
   function updateField<T>(id: string, update: (value: T) => void) {
     return (value: T) => {
       update(value)
+      if (requestError) setRequestError('')
       if (errors[id]) setErrors((previous) => ({ ...previous, [id]: '' }))
     }
   }
@@ -261,11 +306,41 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
     return false
   }
 
-  function finish(signup: boolean) {
-    setCompletedSignup(signup)
-    setLoginPassword('')
-    setSignupPassword('')
-    changeView('done')
+  async function sendAccountRequest(send: () => Promise<void>) {
+    if (submitting.current) return
+    submitting.current = true
+    setPending(true)
+    setRequestError('')
+    try {
+      await send()
+    } catch (error) {
+      setRequestError(error instanceof Error ? error.message : 'Account access is unavailable. Try again shortly.')
+      setMood('oops')
+    } finally {
+      submitting.current = false
+      setPending(false)
+    }
+  }
+
+  function openBarn(session: AuthSession) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) onAuthSuccess(session)
+    else setUnlockedSession(session)
+  }
+
+  function loginWithFingerprint() {
+    void sendAccountRequest(async () => {
+      try {
+        const saved = await restoreDeviceSession(true)
+        if (!saved) {
+          setDeviceInfo(await deviceSessionInfo())
+          throw new Error('Your saved session expired. Log in with your password.')
+        }
+        openBarn(saved)
+      } catch (error) {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'FINGERPRINT_CANCELED') return
+        throw error
+      }
+    })
   }
 
   function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -273,26 +348,46 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
     if (validate({
       'login-contact': contactError(loginContact),
       'login-pw': loginPassword.trim() ? '' : 'Enter your password.',
-    })) finish(false)
+    })) {
+      void sendAccountRequest(async () => {
+        const session = await loginAccount(accountContact(loginContact), loginPassword)
+        setLoginPassword('')
+        await clearDeviceSession().catch(() => {})
+        if (remember && deviceInfo) await rememberDeviceSession(session, deviceInfo.fingerprint && fingerprintLock).catch(() => {})
+        openBarn(session)
+      })
+    }
   }
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const passwordLength = [...signupPassword].length
     if (signupStep === 1) {
       if (validate({
-        'signup-name': signupName.trim() ? '' : 'Enter a name.',
+        'signup-name': !signupProfile.full_name.trim() ? 'Enter a name.'
+          : signupProfile.full_name.trim().length > 150 ? 'Use 150 characters or fewer.' : '',
         'signup-contact': contactError(signupContact),
       })) changeSignupStep(2)
     } else if (signupStep === 2) {
-      if (validate({
-        'signup-pw': signupPassword.length >= 8 && signupPassword.trim()
-          ? ''
-          : 'Enter at least 8 characters.',
-      })) changeSignupStep(3)
+      if (validate(profileFieldErrors('signup', signupProfile, false))) changeSignupStep(3)
     } else if (validate({
-      'signup-farm': farmName.trim() ? '' : 'Enter a farm name.',
+      'signup-pw': passwordLength < 8 || !signupPassword.trim()
+        ? 'Enter at least 8 characters.' : passwordLength > 128 ? 'Use 128 characters or fewer.' : '',
       'signup-terms': agreedTerms ? '' : 'Agree to the Terms of Use and Privacy Policy to continue.',
-    })) finish(true)
+    })) {
+      void sendAccountRequest(async () => {
+        await registerAccount(accountContact(signupContact), signupProfile, signupPassword)
+        setLoginContact(signupContact)
+        setLoginPassword('')
+        setSignupPassword('')
+        setSignupContact(emptyContact)
+        setSignupProfile(emptyProfile)
+        setAgreedTerms(false)
+        setSignupStep(1)
+        changeView('login')
+        setNotice('Account created. Log in with your new password.')
+      })
+    }
   }
 
   function openLegalDocument(document: LegalDocument) {
@@ -302,39 +397,62 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
 
   const loginView = (
     <form id="login-form" className="auth-v" noValidate onSubmit={submitLogin}>
-      <h1 ref={headingRef} tabIndex={-1}>Welcome back</h1>
+      {notice && <p className="auth-sub" role="status">{notice}</p>}
       <ContactField id="login-contact" contact={loginContact} login
         onChange={updateField('login-contact', setLoginContact)} error={errors['login-contact']} />
       <Field id="login-pw" label="Password" type="password" icon="lock"
         value={loginPassword} onChange={updateField('login-pw', setLoginPassword)}
         autoComplete="current-password" placeholder="Enter your password" error={errors['login-pw']} />
-      <button type="button" className="auth-lnk auth-forgot" onClick={() => changeView('forgot')}>
+      <button type="button" className="auth-lnk auth-forgot" disabled={pending} onClick={() => changeView('forgot')}>
         Forgot password?
       </button>
+      {deviceInfo && (
+        <div className="auth-device-options">
+          <label className="auth-chk">
+            <input type="checkbox" checked={remember} disabled={working} onChange={(event) => setRemember(event.target.checked)} />
+            Keep me logged in
+          </label>
+          {remember && deviceInfo.fingerprint && (
+            <label className="auth-chk">
+              <input type="checkbox" checked={fingerprintLock} disabled={working} onChange={(event) => setFingerprintLock(event.target.checked)} />
+              Require fingerprint on return
+            </label>
+          )}
+          {deviceInfo.locked && deviceInfo.fingerprint && (
+            <button type="button" className="auth-btn auth-btn-secondary" disabled={working} onClick={loginWithFingerprint}>
+              Use fingerprint
+            </button>
+          )}
+        </div>
+      )}
+      <button type="button" className="auth-lnk auth-account-link" disabled={working}
+        onClick={() => changeView('signup')}>New to PoultryPoint? <span>Create an account</span></button>
     </form>
   )
 
   const signupView = (
-    <form id="signup-form" className="auth-v" noValidate onSubmit={submitSignup}>
-      <div className="auth-dots">
-        {[1, 2, 3].map((step) => (
-          <i key={step} className={step <= signupStep ? 'auth-dot-on' : ''} aria-hidden="true" />
-        ))}
-        <b>Step {signupStep} of 3</b>
-      </div>
+    <form key={signupStep} id="signup-form" className="auth-v" data-backward={returningToStep}
+      noValidate onSubmit={submitSignup}>
       {signupStep === 1 && (
         <>
-          <h1 ref={headingRef} tabIndex={-1}>Create your account</h1>
           <Field id="signup-name" label="Your name" type="text" icon="user"
-            value={signupName} onChange={updateField('signup-name', setSignupName)}
+            value={signupProfile.full_name}
+            onChange={updateField('signup-name', (full_name: string) => {
+              setSignupProfile((previous) => ({ ...previous, full_name }))
+            })}
             autoComplete="name" placeholder="Marlon Santos" error={errors['signup-name']} />
           <ContactField id="signup-contact" contact={signupContact}
             onChange={updateField('signup-contact', setSignupContact)} error={errors['signup-contact']} />
         </>
       )}
       {signupStep === 2 && (
+        <ProfileFields prefix="signup" details={signupProfile} errors={errors} includeName={false}
+          onChange={(name, value) => updateField('signup-' + name, (next: string) => {
+            setSignupProfile((previous) => ({ ...previous, [name]: next }))
+          })(value)} />
+      )}
+      {signupStep === 3 && (
         <>
-          <h1 ref={headingRef} tabIndex={-1}>Make a password</h1>
           <Field id="signup-pw" label="Password" type="password" icon="lock"
             value={signupPassword} onChange={updateField('signup-pw', setSignupPassword)}
             autoComplete="new-password" placeholder="Choose a password"
@@ -350,25 +468,6 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
             </>
           )}
           <p className="auth-sub">For a stronger password, use a longer phrase or mix letters, numbers, and symbols.</p>
-        </>
-      )}
-      {signupStep === 3 && (
-        <>
-          <h1 ref={headingRef} tabIndex={-1}>Set up your farm</h1>
-          <p className="auth-sub">These details appear in your setup preview.</p>
-          <Field id="signup-farm" label="Farm name" type="text" icon="farm"
-            value={farmName} onChange={updateField('signup-farm', setFarmName)}
-            autoComplete="organization" placeholder="Green Valley Farm" error={errors['signup-farm']} />
-          <div className="auth-f" role="group" aria-labelledby="house-count-label">
-            <p id="house-count-label" className="auth-house-label">How many broiler houses do you manage?</p>
-            <div className="auth-step">
-              <button type="button" disabled={houses === 1} aria-label="Fewer houses"
-                onClick={() => setHouses(houses - 1)}>&minus;</button>
-              <output>{houses}</output>
-              <button type="button" disabled={houses === 20} aria-label="More houses"
-                onClick={() => setHouses(houses + 1)}>+</button>
-            </div>
-          </div>
           <div className={'auth-f' + (errors['signup-terms'] ? ' auth-bad' : '')}>
             <label className={'auth-chk' + (errors['signup-terms'] ? ' auth-bad' : '')}>
               <input id="signup-terms" type="checkbox" required checked={agreedTerms}
@@ -385,14 +484,9 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
           </div>
         </>
       )}
-      {signupStep > 1 ? (
-        <button type="button" className="auth-lnk auth-back" onClick={() => changeSignupStep(signupStep - 1)}>
-          <Ic name="chevron" />
-          Back to step {signupStep - 1}
-        </button>
-      ) : (
+      {signupStep === 1 && (
         <button type="button" className="auth-lnk auth-account-link" onClick={() => changeView('login')}>
-          Already have an account? Log in
+          Already have an account? <span>Log in</span>
         </button>
       )}
     </form>
@@ -400,20 +494,9 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
 
   const forgotView = (
     <section className="auth-v">
-      <h1 ref={headingRef} tabIndex={-1}>Password recovery</h1>
       <p className="auth-sub">
         For help with a farm account, contact the person who set up PoultryPoint for your farm.
       </p>
-    </section>
-  )
-
-  const doneView = (
-    <section className="auth-v auth-cen">
-      <h1 ref={headingRef} tabIndex={-1}>{completedSignup ? 'Farm setup preview' : 'Welcome to PoultryPoint'}</h1>
-      {completedSignup && (
-        <p><strong>{farmName.trim()}</strong> &middot; {houses} broiler {houses === 1 ? 'house' : 'houses'}</p>
-      )}
-      <p>The demo dashboard uses sample houses and readings.</p>
     </section>
   )
 
@@ -458,11 +541,6 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
             <stop offset="0" stopColor="#FF8E7E" stopOpacity=".7" />
             <stop offset="1" stopColor="#FF8E7E" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="cl-rg" x1="0" y1="1" x2="1" y2="0">
-            <stop offset="0" stopColor="#3DDC84" />
-            <stop offset=".5" stopColor="#7DFFB4" />
-            <stop offset="1" stopColor="#FFB82E" />
-          </linearGradient>
           <linearGradient id="cl-wg" x1="0" y1="1" x2="1" y2="0">
             <stop offset="0" stopColor="#F3DFB6" />
             <stop offset=".6" stopColor="#FFF8EA" />
@@ -585,20 +663,6 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
           strokeWidth="2"
         />
 
-        <circle cx="256" cy="256" r="244" fill="none" stroke="#27513c" strokeWidth="10" />
-        <circle
-          className="auth-ring"
-          cx="256" cy="256" r="244"
-          transform="rotate(-90 256 256)"
-          pathLength="100"
-          fill="none"
-          stroke="url(#cl-rg)"
-          strokeWidth="10"
-          strokeLinecap="round"
-          strokeDasharray="100"
-          strokeDashoffset={ringOffset}
-        />
-
         {/* Sound cluck waves */}
         <g fill="none" stroke="#8CFFC0" strokeWidth="8" strokeLinecap="round">
           <path d="M408 238Q419 248 408 258" />
@@ -611,24 +675,45 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
 
 
   return (
-    <main className="auth-page">
-      <div className="auth-fx" aria-hidden="true">
-        <i className="auth-bl auth-b1" />
-      </div>
-      <div className="auth-scene" aria-hidden="true">
-        <div className="auth-say">{henSpeech[view]}</div>
-        {HenSVG}
-      </div>
-      <div className="auth-sheet" data-v={view}>
-        {(view === 'login' || view === 'signup') && (
-          <div className="auth-tabs" data-t={view} role="group" aria-label="Account access">
-            <i className="auth-ind" aria-hidden="true" />
-            <button type="button" aria-pressed={view === 'login'} onClick={() => changeView('login')}>Log in</button>
-            <button type="button" aria-pressed={view === 'signup'} onClick={() => changeView('signup')}>Sign up</button>
+    <main ref={pageRef} className="auth-page" data-large-text={largeText} aria-labelledby="auth-heading">
+      <header className="auth-scene">
+        <AuthBarnRoof />
+        <div className="auth-beam">
+          <button type="button" className="auth-beam-button auth-back-button" aria-label="Back"
+            hidden={view === 'welcome'} disabled={working}
+            onClick={() => {
+              if (view === 'forgot') changeView('login')
+              else if (view === 'signup' && signupStep > 1) changeSignupStep(signupStep - 1)
+              else changeView('welcome')
+            }}><Ic name="chevron" /></button>
+          <div className="auth-sign">{HenSVG}<span className="auth-wordmark">Poultry<span>Point</span></span></div>
+          <button type="button" className="auth-beam-button" aria-label="Bigger text" aria-pressed={largeText}
+            onClick={() => setLargeText(!largeText)}>A+</button>
+        </div>
+      </header>
+      <div className="auth-sheet" data-v={view} data-unlocked={Boolean(unlockedSession)}>
+        <div className="auth-door auth-door-left" aria-hidden="true" />
+        <div className="auth-door auth-door-right" aria-hidden="true" />
+        <div className="auth-lights" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, index) => <i key={index} data-on={index < lights} />)}
+        </div>
+        <div className="auth-plaque">
+          <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{title}</h1>
+          {view === 'welcome' && <p>Check on your flock, wherever you are.</p>}
+          {view === 'login' && <p>Log in to check on your flock.</p>}
+          {view === 'signup' && <p>Step {signupStep} of 3</p>}
+        </div>
+        {(view === 'welcome' || unlockedSession) && (
+          <div className="auth-barn-lock" aria-hidden="true">
+            <svg className="auth-lock-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path className="auth-lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3" />
+              <rect x="5" y="11" width="14" height="10" rx="3" />
+            </svg>
           </div>
         )}
         <div
           className="auth-views"
+          inert={Boolean(unlockedSession)}
           onFocus={(event) => {
             if (event.target instanceof HTMLInputElement) {
               setLook('down')
@@ -643,22 +728,29 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: () => void 
           {view === 'login' && loginView}
           {view === 'signup' && signupView}
           {view === 'forgot' && forgotView}
-          {view === 'done' && doneView}
         </div>
-        <div className="auth-actions">
+        <div className="auth-actions" inert={Boolean(unlockedSession)}>
+          {view === 'welcome' && (
+            <>
+              <button type="button" className="auth-btn" onClick={() => changeView('login')}>Log in</button>
+              <button type="button" className="auth-btn auth-btn-secondary" onClick={() => changeView('signup')}>Create account</button>
+            </>
+          )}
           {(view === 'login' || view === 'signup') && (
             <>
-              <p className="auth-demo">Demo only. Use sample details.</p>
-              <button type="submit" form={view + '-form'} className="auth-btn">
-                {view === 'login' ? 'Log in' : signupStep === 3 ? 'Preview setup' : 'Continue'}
+              {requestError && <p className="auth-request-error" role="alert">{requestError}</p>}
+              <button type="submit" form={view + '-form'} className="auth-btn" disabled={working} data-working={working}>
+                <span aria-live="polite">
+                  {working ? (view === 'login' ? 'Logging in…' : 'Creating account…')
+                    : view === 'login' ? 'Log in' : signupStep === 3 ? 'Create account' : 'Continue'}
+                </span>
+                {working ? <span className="auth-spinner" aria-hidden="true" />
+                  : <span className="auth-btn-arrow"><Ic name="arrow" /></span>}
               </button>
             </>
           )}
           {view === 'forgot' && (
             <button type="button" className="auth-btn" onClick={() => changeView('login')}>Back to log in</button>
-          )}
-          {view === 'done' && (
-            <button type="button" className="auth-btn" onClick={onAuthSuccess}>Open dashboard</button>
           )}
         </div>
       </div>

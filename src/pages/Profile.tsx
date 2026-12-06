@@ -1,7 +1,18 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { User, BellRing, Database, LogOut } from 'lucide-react'
+import { User, BellRing, Database, LogOut, Pencil } from 'lucide-react'
+import type { Account, AccountProfileInput } from '../data/authApi'
+import ProfileEditDialog from '../components/common/ProfileEditDialog'
+import ProfileSummary from '../components/common/ProfileSummary'
 
-export default function Profile({ onLogout }: { onLogout: () => void }) {
+export default function Profile({ account, onSaveProfile, onLogout }: {
+  account: Account
+  onSaveProfile: (details: AccountProfileInput) => Promise<void>
+  onLogout: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [saved, setSaved] = useState(false)
+
   return (
     <div className="mon-stack">
       <header className="top">
@@ -11,7 +22,6 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
               <User className="size-3" />
               User Profile & Configuration
             </span>
-            <span className="sub">Farm Manager Access</span>
           </div>
           <h1>Account & Facility Settings</h1>
           <p>Operator profile, notification preferences, and sensor network parameters</p>
@@ -29,14 +39,21 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
         <section className="card" style={{ gridColumn: 'span 6' }}>
           <div className="head">
             <h2>Farm Operator Profile</h2>
-            <span className="badge ok">Verified Manager</span>
           </div>
           <div className="space-y-4 mt-2">
             <div className="mini-metric">
               <span className="label">Full Name</span>
-              <div className="value" style={{ fontSize: '18px' }}>Poultry Farm Operator</div>
-              <span className="note">Admin Access Level 3</span>
+              <div className="value" style={{ fontSize: '18px' }}>{account.full_name}</div>
+              {account.email && <span className="note">{account.email}</span>}
+              {account.phone_number && <span className="note">{account.phone_number}</span>}
+              <ProfileSummary account={account} />
             </div>
+            <button type="button" className="btn inline-flex! min-h-12 items-center gap-2"
+              onClick={() => { setSaved(false); setEditing(true) }}>
+              <Pencil className="size-4" aria-hidden="true" />
+              Edit profile
+            </button>
+            {saved && <p role="status">Profile saved.</p>}
             <div className="mini-metric">
               <span className="label">Monitored Facilities</span>
               <div className="value" style={{ fontSize: '18px' }}>4 Coops (A, B, C, D)</div>
@@ -71,6 +88,8 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
           </div>
         </section>
       </div>
+      {editing && <ProfileEditDialog account={account} onSave={onSaveProfile}
+        onClose={(updated) => { setEditing(false); setSaved(updated) }} />}
     </div>
   )
 }

@@ -106,11 +106,21 @@
 .privacy-sheet {
   position: fixed;
   inset: 0;
-  z-index: 80;
   display: flex;
   flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
   background: var(--bg, #06110c);
   color: var(--ink, #eaf5ee);
+}
+
+.privacy-sheet:not([open]) {
+  display: none;
 }
 
 .privacy-sheet-bar {
@@ -127,7 +137,7 @@
 }
 
 .privacy-back {
-  min-height: 2.5rem;
+  min-height: 3rem;
   padding: 0 0.85rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink, #eaf5ee) 8%, transparent);
@@ -137,31 +147,10 @@
 
 .privacy-sheet-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
-}
-
-.privacy-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 3rem;
-  text-align: left;
-  font-weight: 700;
-}
-
-.privacy-row svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex: none;
-  opacity: 0.7;
 }
 
 .lp-policy {

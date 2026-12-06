@@ -1,0 +1,208 @@
+.profile-fields {
+  display: grid;
+  gap: .85rem;
+}
+
+.profile-field {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+}
+
+.profile-field label {
+  color: var(--profile-ink, var(--ink));
+  font-size: .88rem;
+  font-weight: 750;
+}
+
+.profile-field label small {
+  color: var(--profile-muted, var(--muted));
+  font-size: .85em;
+  font-weight: 600;
+}
+
+.profile-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--profile-border, var(--line));
+  border-radius: var(--profile-radius, .75rem);
+  background: var(--profile-field, var(--bg));
+  color: var(--profile-ink, var(--ink));
+  font: inherit;
+}
+
+.profile-field input[aria-invalid="true"] {
+  border-color: var(--profile-danger, var(--bad));
+}
+
+.profile-field-error {
+  color: var(--profile-danger, var(--bad));
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.auth-v .profile-fields {
+  --profile-ink: var(--auth-ink);
+  --profile-muted: var(--auth-mut);
+  --profile-border: var(--auth-fb);
+  --profile-field: var(--auth-fld);
+  --profile-danger: var(--auth-bad);
+}
+
+.profile-dialog {
+  --profile-danger: var(--bad);
+  --profile-radius: .75rem;
+  --profile-edge: 1.25rem;
+  --profile-top-safe: env(safe-area-inset-top, 0px);
+  --profile-bottom-safe: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: calc(var(--profile-viewport-top, 0px) + var(--profile-top-safe)) 0
+    calc(var(--profile-viewport-bottom, 0px) + var(--profile-bottom-safe));
+  width: min(calc(100% - 2rem), 31rem);
+  max-height: calc(var(--profile-viewport-height, 100dvh) - var(--profile-top-safe) - var(--profile-bottom-safe) - 1.25rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--profile-radius);
+  background: var(--s1, var(--surface));
+  color: var(--ink);
+  box-shadow: 0 16px 48px rgb(0 0 0 / .28);
+}
+
+.profile-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-dialog::backdrop {
+  background: rgb(0 0 0 / .55);
+}
+
+.profile-dialog-header {
+  flex: none;
+  padding: 1rem var(--profile-edge);
+  border-bottom: 1px solid var(--line);
+}
+
+.profile-dialog-header h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  line-height: 1.2;
+}
+
+.profile-dialog-header h2:focus {
+  outline: none;
+}
+
+.profile-dialog-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.profile-dialog-body {
+  min-height: 0;
+  padding: 1rem var(--profile-edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: .55rem;
+}
+
+.profile-dialog .profile-fields {
+  gap: 1rem;
+}
+
+.profile-dialog .profile-field input {
+  min-height: 3.1rem;
+  background: var(--s2, var(--bg));
+}
+
+.profile-dialog .profile-field input:focus-visible {
+  outline: 2px solid var(--accent, var(--g));
+  outline-offset: 1px;
+}
+
+.profile-save-error {
+  margin: 0 0 .65rem;
+  padding: .65rem .75rem;
+  border-radius: var(--profile-radius);
+  background: color-mix(in srgb, var(--profile-danger) 9%, transparent);
+}
+
+.profile-dialog-footer {
+  flex: none;
+  padding: .8rem var(--profile-edge);
+  border-top: 1px solid var(--line);
+}
+
+.profile-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .65rem;
+}
+
+.profile-dialog-actions button {
+  min-height: 3rem;
+  min-width: 0;
+  padding: .45rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--profile-radius);
+  background: var(--s1, var(--surface));
+  font-weight: 750;
+}
+
+.profile-dialog-actions button[type="submit"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.profile-dialog-actions button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+@media (min-width: 560px) {
+  .profile-dialog .profile-fields {
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  }
+
+  .profile-dialog .profile-field:first-child,
+  .profile-dialog .profile-field:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 559px) {
+  .profile-dialog {
+    --profile-edge: 1rem;
+  }
+
+  .profile-dialog-actions button {
+    flex: 1;
+  }
+}
+
+.profile-summary {
+  display: grid;
+  gap: .4rem;
+  margin: .4rem 0;
+  font-size: .88rem;
+}
+
+.profile-summary div {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, .65fr) minmax(0, 1fr);
+  gap: .6rem;
+}
+
+.profile-summary dt {
+  color: var(--mut, var(--muted));
+}
+
+.profile-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

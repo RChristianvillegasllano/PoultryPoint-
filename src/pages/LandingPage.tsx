@@ -4,6 +4,8 @@ import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import './landing.css'
 
+const apkDownloadUrl = import.meta.env.VITE_APK_DOWNLOAD_URL ?? '/PoultryPoint.apk'
+
 interface HouseData {
   sc: number
   ok: boolean
@@ -204,17 +206,17 @@ export default function LandingPage() {
 
             <nav className="lp-links" aria-label="Page navigation">
               <a href="#features">Features</a>
-              <a href="#install">Install</a>
-              <a href="#get">Download</a>
+              {apkDownloadUrl && <a href="#install">Install</a>}
+              {apkDownloadUrl && <a href="#get">Download</a>}
             </nav>
 
             <div className="lp-nav-actions">
-              <a className="lp-btn lp-btn-primary lp-btn-sm" href="/PoultryPoint.apk" download="PoultryPoint.apk">
+              {apkDownloadUrl && <a className="lp-btn lp-btn-primary lp-btn-sm" href={apkDownloadUrl} download="PoultryPoint.apk">
                 <svg viewBox="0 0 24 24">
                   <path d="M12 3v12M7 11l5 5 5-5M5 21h14" />
                 </svg>
                 <span>Get the app</span>
-              </a>
+              </a>}
               <button
                 className="lp-icon-btn"
                 onClick={toggleTheme}
@@ -248,10 +250,10 @@ export default function LandingPage() {
         {/* Hero Section */}
         <div className="lp-wrap lp-hero">
           <div className="lp-hero-text">
-            <span className="lp-badge">
+            {apkDownloadUrl && <span className="lp-badge">
               <span className="lp-ping-dot" />
               Android APK v1.0 ready
-            </span>
+            </span>}
             <h1 className="lp-title">
               Smart flock monitoring <span className="lp-gradient-text">right in your pocket.</span>
             </h1>
@@ -259,12 +261,12 @@ export default function LandingPage() {
               Watch house temperature, flock sounds and how the birds move, all from your phone.
               PoultryPoint tells you in plain words when something needs a look.
             </p>
-            <div className="lp-cta-group">
-              <a className="lp-btn lp-btn-primary" href="/PoultryPoint.apk" download="PoultryPoint.apk">
+            {apkDownloadUrl && <div className="lp-cta-group">
+              <a className="lp-btn lp-btn-primary" href={apkDownloadUrl} download="PoultryPoint.apk">
                 <svg viewBox="0 0 24 24">
                   <path d="M12 3v12M7 11l5 5 5-5M5 21h14" />
                 </svg>
-                <span>Download Android APK (4.2 MB)</span>
+                <span>Download Android APK</span>
               </a>
               <a className="lp-btn lp-btn-secondary" href="#install">
                 <svg viewBox="0 0 24 24">
@@ -273,12 +275,11 @@ export default function LandingPage() {
                 </svg>
                 <span>Install instructions</span>
               </a>
-            </div>
-            <div className="lp-meta-tags">
+            </div>}
+            {apkDownloadUrl && <div className="lp-meta-tags">
               <span>Android 9.0+</span>
-              <span>4.2 MB</span>
               <span>Native Android app</span>
-            </div>
+            </div>}
           </div>
 
           {/* Interactive 3D Phone Mockup */}
@@ -565,7 +566,7 @@ export default function LandingPage() {
         </div>
 
         {/* Step-by-Step Installation */}
-        <div className="lp-wrap" id="install">
+        {apkDownloadUrl && <div className="lp-wrap" id="install">
           <section className="lp-section">
             <div className="lp-install-head">
               <div>
@@ -598,26 +599,23 @@ export default function LandingPage() {
               </article>
             </div>
           </section>
-        </div>
+        </div>}
 
         {/* Final CTA Banner */}
-        <div className="lp-wrap" id="get">
-          <div className="lp-final-card">
+        <div className="lp-wrap">
+          {apkDownloadUrl && <div className="lp-final-card" id="get">
             <h2>Check on your flock in seconds.</h2>
-            <p>Get the PoultryPoint Android app and know how your birds are doing, wherever you are.</p>
-            <a className="lp-btn lp-btn-final" href="/PoultryPoint.apk" download="PoultryPoint.apk">
+            <p>Open PoultryPoint to view your flock dashboard.</p>
+            <a className="lp-btn lp-btn-final" href={apkDownloadUrl} download="PoultryPoint.apk">
               <svg viewBox="0 0 24 24">
                 <path d="M12 3v12M7 11l5 5 5-5M5 21h14" />
               </svg>
               <span>Download APK now (PoultryPoint.apk)</span>
             </a>
-            <small>Android 9.0+ · 4.2 MB · v1.0</small>
-          </div>
+          </div>}
           <footer className="lp-footer">
             <span>© PoultryPoint · Flock microclimate &amp; behavioral monitoring</span>
             <span>
-              <Link to="/login">Log in</Link>
-              {' · '}
               <Link to="/privacy">Privacy</Link>
               {' · '}
               Demo data shown for illustration

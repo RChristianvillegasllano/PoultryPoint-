@@ -1,5 +1,7 @@
 """FastAPI entry point for PoultryPoint."""
 
+from os import getenv
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -10,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.accounts import router as accounts_router
 from backend.database import get_database_engine
 from backend.variables import DEMO_READING, HistoricalReading
+from backend.web import WebAppFiles
 
 app = FastAPI(title="PoultryPoint API")
 app.include_router(accounts_router)
@@ -50,3 +53,7 @@ def database_health() -> dict[str, str]:
 @app.get("/api/demo/reading")
 def demo_reading() -> HistoricalReading:
     return DEMO_READING
+
+
+if web_build_dir := getenv("WEB_BUILD_DIR"):
+    app.mount("/", WebAppFiles(directory=web_build_dir, html=True), name="web")

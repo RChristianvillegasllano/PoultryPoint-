@@ -1,15 +1,20 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Capacitor } from '@capacitor/core'
-import { LogOut } from 'lucide-react'
+import type { Account, AccountProfileInput, AuthSession } from '../data/authApi'
+import { getHouseResponseAlerts, initialHouseControls } from '../data/houseResponse'
+import type { HouseControl, HouseControls } from '../data/houseResponse'
+import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import AuthPage from './AuthPage'
+import HouseResponse from './HouseResponse'
+import MobileSettings from './MobileSettings'
 import { PrivacySheet } from './PrivacyPolicy'
 import './mobile.css'
 
 type MetricKey = 'temp' | 'hum' | 'snd' | 'mov'
 type HouseKey = 'h1' | 'h2' | 'h3'
-type ScreenTab = 'home' | 'house' | 'live' | 'trends' | 'settings'
+type ScreenTab = 'home' | 'house' | 'live' | 'trends' | 'settings' | 'response'
 
 type BirdAction = 'eating' | 'drinking' | 'resting' | 'moving' | 'panting'
 
@@ -207,18 +212,22 @@ const H: Record<HouseKey, HouseData> = {
     ev: [
       ['6:00 AM', 'Lights on, birds are waking up', 'ok'],
       ['11:15 AM', 'Quiet and calm', 'ok'],
-      ['12:00 PM', 'Everything is in the safe range', 'ok'],
+      ['12:00 PM', 'Elevated sound detected. Check the flock.', 'warn'],
     ],
     s: {
       temp: [25.8, 25.6, 25.4, 25.3, 25.4, 25.6, 26, 26.4, 26.9, 27.3, 27.6, 27.9, 28.1],
       hum: [66, 67, 68, 69, 68, 67, 66, 65, 65, 64, 63, 63, 62],
-      snd: [28, 26, 25, 26, 28, 31, 35, 38, 41, 38, 36, 35, 36],
+      snd: [28, 26, 25, 26, 28, 31, 35, 38, 41, 38, 45, 67, 79],
       mov: [18, 16, 15, 16, 22, 31, 42, 52, 63, 58, 54, 50, 52],
     },
   },
 }
 
 const cur = (h: HouseKey, k: MetricKey) => H[h].s[k][H[h].s[k].length - 1]
+const responseAlertsFor = (house: HouseKey) => getHouseResponseAlerts(
+  { temperature: cur(house, 'temp'), sound: cur(house, 'snd'), movement: cur(house, 'mov') },
+  { temperature: M.temp.hi, sound: M.snd.hi, movement: M.mov.hi },
+)
 const st = (h: HouseKey, k: MetricKey) => {
   const v = cur(h, k)
   const m = M[k]
@@ -315,11 +324,18 @@ function MetricIcon({ k }: { k: MetricKey }) {
   )
 }
 
-export default function MobileAppView() {
+export default function MobileAppView({
+  account, onAuthSuccess, onSaveProfile, onLogout,
+}: {
+  account: Account | null
+  onAuthSuccess: (session: AuthSession) => void
+  onSaveProfile: (details: AccountProfileInput) => Promise<void>
+  onLogout: () => void
+}) {
   const [showSplash, setShowSplash] = useState(true)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isDarkMode, setIsDarkMode] = useState(false)
-  const [isBigText, setIsBigText] = useState(false)
+  const { isDarkMode, toggleTheme } = useTheme()
+  const [isBigText, setIsBigText] = useState(() => localStorage.getItem('poultrypoint_text_size') === 'large')
+  const isAuthenticated = account !== null
 
   // Splash screen transition timer when app opens
   useEffect(() => {
@@ -344,24 +360,10 @@ export default function MobileAppView() {
     }
   }, [isDarkMode, isAuthenticated])
 
-  const toggleTheme = () => {
-    const next = !isDarkMode
-    setIsDarkMode(next)
-    if (next) {
-      document.documentElement.setAttribute('data-theme', 'dark')
-    } else {
-      document.documentElement.removeAttribute('data-theme')
-    }
-  }
-
-  const toggleBigText = (enabled: boolean) => {
-    setIsBigText(enabled)
-    if (enabled) {
-      document.documentElement.classList.add('big')
-    } else {
-      document.documentElement.classList.remove('big')
-    }
-  }
+  useEffect(() => {
+    document.documentElement.classList.toggle('big', isBigText)
+    localStorage.setItem('poultrypoint_text_size', isBigText ? 'large' : 'normal')
+  }, [isBigText])
 
   return (
     <>
@@ -383,24 +385,28 @@ export default function MobileAppView() {
           </div>
         </div>
       )}
-      {isAuthenticated ? (
+      {account ? (
         <MobileDashboard
-          onLogout={() => setIsAuthenticated(false)}
+          account={account}
+          onSaveProfile={onSaveProfile}
+          onLogout={onLogout}
           isDarkMode={isDarkMode}
           isBigText={isBigText}
           toggleTheme={toggleTheme}
-          toggleBigText={toggleBigText}
+          toggleBigText={setIsBigText}
         />
       ) : (
-        <AuthPage onAuthSuccess={() => setIsAuthenticated(true)} />
+        <AuthPage onAuthSuccess={onAuthSuccess} />
       )}
     </>
   )
 }
 
 function MobileDashboard({
-  onLogout, isDarkMode, isBigText, toggleTheme, toggleBigText,
+  account, onSaveProfile, onLogout, isDarkMode, isBigText, toggleTheme, toggleBigText,
 }: {
+  account: Account
+  onSaveProfile: (details: AccountProfileInput) => Promise<void>
   onLogout: () => void
   isDarkMode: boolean
   isBigText: boolean
@@ -409,6 +415,10 @@ function MobileDashboard({
 }) {
   const [showPrivacy, setShowPrivacy] = useState(false)
   const [tab, setTab] = useState<ScreenTab>('home')
+  const [responseBackTab, setResponseBackTab] = useState<Exclude<ScreenTab, 'response'>>('house')
+  const [houseControls, setHouseControls] = useState<Partial<Record<HouseKey, HouseControls>>>({})
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [house, setHouse] = useState<HouseKey>('h1')
   const [houseDir, setHouseDir] = useState<'forward' | 'backward'>('forward')
   const [metric, setMetric] = useState<MetricKey>('temp')
@@ -420,7 +430,8 @@ function MobileDashboard({
     setHouse(nextHouse)
   }
   const [yest, setYest] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
+  const [dismissedAlerts, setDismissedAlerts] = useState<Partial<Record<HouseKey, boolean>>>({})
+  const [dismissedLiveAlerts, setDismissedLiveAlerts] = useState<Partial<Record<HouseKey, boolean>>>({})
   const [showTodoModal, setShowTodoModal] = useState(false)
   const [offline, setOffline] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
@@ -430,6 +441,34 @@ function MobileDashboard({
   const [activeMoment, setActiveMoment] = useState<'live' | '1030' | '0600'>('live')
   const [isLivePaused, setIsLivePaused] = useState(false)
   const [hoverIndex, setHoverIndex] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    if ((tab === 'settings' || tab === 'response') && scrollRef.current) scrollRef.current.scrollTop = 0
+    if (tab === 'response') headingRef.current?.focus({ preventScroll: true })
+  }, [tab])
+
+  function dismissAlert(target: HouseKey) {
+    setDismissedAlerts((previous) => ({ ...previous, [target]: true }))
+  }
+
+  function openHouseActions(target: HouseKey) {
+    changeHouse(target)
+    dismissAlert(target)
+    if (responseAlertsFor(target).length) {
+      if (tab !== 'response') setResponseBackTab(tab)
+      setTab('response')
+    } else {
+      if (target !== house) setTab('house')
+      setShowTodoModal(true)
+    }
+  }
+
+  function toggleHouseControl(control: HouseControl) {
+    setHouseControls((previous) => {
+      const devices = previous[house] ?? initialHouseControls
+      return { ...previous, [house]: { ...devices, [control]: !devices[control] } }
+    })
+  }
 
   // Header Title & Subtitle
   const getHeaderInfo = () => {
@@ -455,10 +494,9 @@ function MobileDashboard({
           sub: 'Today so far, hour by hour',
         }
       case 'settings':
-        return {
-          title: 'Settings',
-          sub: 'PoultryPoint v1.0',
-        }
+        return { title: 'Settings' }
+      case 'response':
+        return { title: 'House controls', sub: H[house].name }
     }
   }
 
@@ -468,6 +506,9 @@ function MobileDashboard({
   const badHouses = (Object.keys(H) as HouseKey[]).filter(
     (h) => bk(h).length > 0 && !checked[h]
   )
+  const alertHouse = badHouses.find((target) => !dismissedAlerts[target])
+  const popupResponse = alertHouse ? responseAlertsFor(alertHouse)[0] : undefined
+  const responseAlerts = responseAlertsFor(house)
   const isHouseBad = bk(house).length > 0
   const hData = H[house]
   const hStat = houseStatus(house)
@@ -526,14 +567,15 @@ function MobileDashboard({
     <div className="app" data-s={isHouseBad ? 'bad' : 'ok'}>
       {showPrivacy && <PrivacySheet onClose={() => setShowPrivacy(false)} />}
       {/* Immediate Attention Emergency Red Pop-up */}
-      {badHouses.length > 0 && !dismissed && (
-        <div className="alert-popup-backdrop" role="dialog" aria-modal="true">
+      {alertHouse && tab !== 'response' && !showTodoModal && (
+        <div className="alert-popup-backdrop" role="dialog" aria-modal="true"
+          aria-labelledby="house-alert-title" aria-describedby="house-alert-description">
           <div className="alert-popup-card">
             <button
               type="button"
               className="alert-popup-close"
               aria-label="Dismiss alert"
-              onClick={() => setDismissed(true)}
+              onClick={() => dismissAlert(alertHouse)}
             >
               ✕
             </button>
@@ -548,31 +590,26 @@ function MobileDashboard({
               </div>
             </div>
             <div className="alert-popup-tag">Immediate Attention Required</div>
-            <h2>{H[badHouses[0]].name} Critical Alert</h2>
-            <p className="alert-popup-msg">
-              Flock temperature or comfort threshold exceeded (
-              <strong>{st(badHouses[0], bk(badHouses[0])[0])}</strong> at{' '}
-              {val(badHouses[0], bk(badHouses[0])[0])}). Take immediate corrective action.
+            <h2 id="house-alert-title">{H[alertHouse].name} Critical Alert</h2>
+            <p className="alert-popup-msg" id="house-alert-description">
+              {popupResponse
+                ? <><strong>{popupResponse.label}</strong> ({popupResponse.reading}{popupResponse.unit}). Check this house.</>
+                : <><strong>{st(alertHouse, bk(alertHouse)[0])}</strong> ({val(alertHouse, bk(alertHouse)[0])}). Check this house.</>}
             </p>
             <div className="alert-popup-actions">
               <button
                 type="button"
                 className="alert-popup-btn-sec"
-                onClick={() => setDismissed(true)}
+                onClick={() => dismissAlert(alertHouse)}
               >
                 Dismiss
               </button>
               <button
                 type="button"
                 className="alert-popup-btn-primary"
-                onClick={() => {
-                  changeHouse(badHouses[0])
-                  setTab('house')
-                  setDismissed(true)
-                  setShowTodoModal(true)
-                }}
+                onClick={() => openHouseActions(alertHouse)}
               >
-                Inspect House →
+                {popupResponse ? 'Open house controls' : 'Inspect house'}
               </button>
             </div>
           </div>
@@ -638,21 +675,21 @@ function MobileDashboard({
       )}
 
       {/* Offline Banner indicator */}
-      {offline && (
+      {offline && tab !== 'settings' && (
         <div className="banner show off" role="status">
           <i />
-          <span>You’re offline. Showing data from 12:00 PM.</span>
+          <span>Offline preview is on. Showing sample readings.</span>
         </div>
       )}
 
-      <div className="scroll">
+      <div className="scroll" ref={scrollRef}>
         {/* Header (clean title and subtitle, logo removed to give way for camera notch) */}
-        <div className="hd">
+        <div className={tab === 'settings' ? 'hd settings-header' : 'hd'}>
           <div>
-            <h1>{hd.title}</h1>
-            <small>{hd.sub}</small>
+            <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{hd.title}</h1>
+            {hd.sub && <small>{hd.sub}</small>}
           </div>
-          <button
+          {tab !== 'settings' && <button
             type="button"
             className="th"
             onClick={toggleTheme}
@@ -675,7 +712,7 @@ function MobileDashboard({
                 <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
               </svg>
             )}
-          </button>
+          </button>}
         </div>
 
         {/* ==============================================================
@@ -754,7 +791,7 @@ function MobileDashboard({
               <p>
                 {isHouseBad
                   ? checked[house]
-                    ? 'You checked at 12:05 PM. We’ll remind you in 30 minutes.'
+                    ? 'You reviewed this alert. The reading still needs attention.'
                     : 'Open the house to see what to do.'
                   : 'Everything is in the safe range.'}
               </p>
@@ -762,14 +799,15 @@ function MobileDashboard({
                 type="button"
                 className={`cta ${isHouseBad ? (checked[house] ? 'done' : 'bad') : ''}`}
                 onClick={() => {
-                  if (isHouseBad && !checked[house]) {
-                    setShowTodoModal(true)
+                  if (isHouseBad && (!checked[house] || responseAlerts.length)) {
+                    openHouseActions(house)
                   } else {
                     setTab('house')
                   }
                 }}
               >
-                {isHouseBad ? (checked[house] ? '✓ Checked' : 'See what to do') : 'See house details'}
+                {responseAlerts.length ? 'Open house controls'
+                  : isHouseBad ? (checked[house] ? '✓ Checked' : 'See what to do') : 'See house details'}
               </button>
             </div>
           </div>
@@ -1120,14 +1158,14 @@ function MobileDashboard({
               <div className="inside-alert-banner">
                 <div className="inside-alert-text">
                   <b>{st(house, badMetrics[0])} detected</b>
-                  <span>{checked[house] ? '✓ Corrective action logged' : 'Immediate action recommended'}</span>
+                  <span>{checked[house] ? 'Alert reviewed' : 'Immediate action recommended'}</span>
                 </div>
                 <button
                   type="button"
                   className="inside-alert-btn"
-                  onClick={() => setShowTodoModal(true)}
+                  onClick={() => openHouseActions(house)}
                 >
-                  {checked[house] ? 'View Guide' : 'What to do →'}
+                  {responseAlerts.length ? 'House controls' : 'View guide'}
                 </button>
               </div>
             )}
@@ -1139,21 +1177,22 @@ function MobileDashboard({
            ============================================================== */}
         <section className={`screen ${tab === 'live' ? 'on' : ''}`}>
           {/* Top Alert Banner if house needs attention */}
-          {isHouseBad && (
+          {isHouseBad && !dismissedLiveAlerts[house] && (
             <div className="live-alert-strip">
               <span className="live-alert-dot" />
               <span>{hData.name} needs attention ({st(house, badMetrics[0])})</span>
               <button
                 type="button"
                 className="live-alert-view"
-                onClick={() => setShowTodoModal(true)}
+                onClick={() => openHouseActions(house)}
               >
-                View
+                {responseAlerts.length ? 'Controls' : 'View guide'}
               </button>
               <button
                 type="button"
                 className="live-alert-dismiss"
-                onClick={() => setDismissed(true)}
+                aria-label="Dismiss live alert"
+                onClick={() => setDismissedLiveAlerts((previous) => ({ ...previous, [house]: true }))}
               >
                 ✕
               </button>
@@ -1403,85 +1442,38 @@ function MobileDashboard({
           </div>
         </section>
 
+        {tab === 'response' && (
+          <section className="screen on">
+            <HouseResponse
+              alerts={responseAlerts}
+              devices={houseControls[house] ?? initialHouseControls}
+              reviewed={Boolean(checked[house])}
+              onBack={() => {
+                if (scrollRef.current) scrollRef.current.scrollTop = 0
+                setTab(responseBackTab)
+              }}
+              onToggle={toggleHouseControl}
+              onReview={() => setChecked((previous) => ({ ...previous, [house]: true }))}
+            />
+          </section>
+        )}
+
         {/* ==============================================================
             SETTINGS SCREEN
            ============================================================== */}
         <section className={`screen ${tab === 'settings' ? 'on' : ''}`}>
-          <div className="sec" style={{ marginTop: '6px' }}>
-            <h2>Display</h2>
-          </div>
-          <div className="glass card">
-            <div className="lab">Text size</div>
-            <div className="seg text-size-options">
-              <button
-                type="button"
-                aria-pressed={!isBigText}
-                onClick={() => toggleBigText(false)}
-              >
-                Normal
-              </button>
-              <button
-                type="button"
-                aria-pressed={isBigText}
-                onClick={() => toggleBigText(true)}
-              >
-                Large
-              </button>
-            </div>
-            <button
-              type="button"
-              className="sw"
-              role="switch"
-              aria-checked={isDarkMode}
-              onClick={toggleTheme}
-            >
-              <span>Dark mode</span>
-              <i />
-            </button>
-          </div>
-
-          <div className="sec">
-            <h2>Demo</h2>
-          </div>
-          <div className="glass card">
-            <button
-              type="button"
-              className="sw"
-              role="switch"
-              aria-checked={offline}
-              onClick={() => setOffline(!offline)}
-            >
-              <span>
-                Simulate offline
-                <br />
-                <small className="ab">See the app without a connection</small>
-              </span>
-              <i />
-            </button>
-          </div>
-          <div className="sec">
-            <h2>Account</h2>
-          </div>
-          <div className="glass card">
-            <button type="button" className="privacy-row" onClick={onLogout}>
-              <span>Log out</span>
-              <LogOut aria-hidden="true" />
-            </button>
-          </div>
-          <div className="sec">
-            <h2>About</h2>
-          </div>
-          <div className="glass card">
-            <button type="button" className="privacy-row" onClick={() => setShowPrivacy(true)}>
-              <span>Privacy policy</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 6l6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-          <p className="ab" style={{ textAlign: 'center', marginTop: '16px' }}>
-            PoultryPoint v1.0 · Demo data shown for illustration
-          </p>
+          <MobileSettings
+            account={account}
+            onSaveProfile={onSaveProfile}
+            dark={isDarkMode}
+            largeText={isBigText}
+            offline={offline}
+            onToggleTheme={toggleTheme}
+            onTextSize={toggleBigText}
+            onToggleOffline={() => setOffline((current) => !current)}
+            onPrivacy={() => setShowPrivacy(true)}
+            onLogout={onLogout}
+          />
         </section>
       </div>
 

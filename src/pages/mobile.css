@@ -275,13 +275,6 @@ button:active{transform:scale(.96)}
 .sw i::after{content:"";position:absolute;top:.225rem;left:.225rem;width:1.35rem;height:1.35rem;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
 .sw[aria-checked="true"] i{background:var(--g)}
 .sw[aria-checked="true"] i::after{transform:translateX(1.2rem);background:#fff}
-.lab{font-size:.78rem;letter-spacing:.07em;text-transform:uppercase;color:var(--mut);font-weight:800;margin-bottom:8px}
-.ab{color:var(--mut);font-size:.9rem}
-
-.app .text-size-options{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:3px}
-.app .text-size-options button{min-height:3rem;font-size:.875rem;color:var(--mut)}
-.app .text-size-options button[aria-pressed="true"]{background:var(--s1);color:var(--ink);box-shadow:0 1px 4px rgb(0 0 0 / .12)}
-
 .app-nav {
   position: relative;
   flex: none;

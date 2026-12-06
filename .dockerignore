@@ -1,0 +1,10 @@
+node_modules
+android
+backend
+dist
+.git
+.gemini
+**/*.apk
+screen*.png
+npm-debug.log*
+.DS_Store

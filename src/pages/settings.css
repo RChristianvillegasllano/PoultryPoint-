@@ -1,0 +1,262 @@
+.settings {
+  --settings-danger: #a73323;
+  display: grid;
+  gap: 1.15rem;
+  padding: .4rem 0 .5rem;
+}
+
+.settings-header {
+  padding-bottom: .7rem;
+}
+
+.settings-header h1 {
+  font-size: 1.6rem;
+}
+
+:root[data-theme="dark"] .settings {
+  --settings-danger: #ff9b8d;
+}
+
+.settings-group {
+  display: grid;
+  gap: .45rem;
+}
+
+.settings-group h2 {
+  margin: 0 0 0 .2rem;
+  font-size: .86rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--mut);
+}
+
+.settings-card {
+  background: var(--s1);
+  border: 1px solid var(--ln);
+  border-radius: 1rem;
+  min-width: 0;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  min-height: 3.65rem;
+  padding: .75rem .9rem;
+  text-align: left;
+}
+
+.settings-action {
+  border-radius: 1rem;
+  color: var(--ink);
+}
+
+.settings-action:active {
+  transform: none;
+  background: var(--s2);
+}
+
+.settings-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: .65rem;
+  background: var(--s2);
+}
+
+.settings-avatar {
+  width: 2.65rem;
+  height: 2.65rem;
+}
+
+.settings-icon svg,
+.settings-chevron,
+.settings-size legend svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+}
+
+.settings-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-copy > span {
+  display: block;
+  margin-top: .2rem;
+  font-size: .82rem;
+  line-height: 1.35;
+  color: var(--mut);
+}
+
+.settings-card .profile-summary {
+  margin: 0 .9rem .75rem;
+}
+
+.settings-profile-edit {
+  border-radius: 0 0 1rem 1rem;
+  border-top: 1px solid var(--ln);
+}
+
+.settings-profile-status {
+  margin: 0 .2rem;
+  font-size: .85rem;
+  color: var(--mut);
+}
+
+.settings-chevron {
+  color: var(--mut);
+}
+
+.settings-switch {
+  position: relative;
+  flex: none;
+  width: 2.8rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 30%, var(--s1));
+  transition: background .2s;
+}
+
+.settings-switch::after {
+  content: "";
+  position: absolute;
+  inset: .2rem auto auto .2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .22);
+  transition: transform .2s;
+}
+
+.settings-action[aria-checked="true"] .settings-switch {
+  background: var(--g);
+}
+
+.settings-action[aria-checked="true"] .settings-switch::after {
+  transform: translateX(1.15rem);
+}
+
+.settings-size {
+  position: relative;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0 .9rem .9rem;
+  border: 0;
+}
+
+.settings-size::before {
+  content: "";
+  position: absolute;
+  inset: 0 .9rem auto;
+  border-top: 1px solid var(--ln);
+}
+
+.settings-size legend {
+  padding: .75rem 0 .5rem;
+  float: left;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+.settings-size-options {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+  padding: .25rem;
+  border-radius: .7rem;
+  background: var(--s2);
+}
+
+.settings-size-options label {
+  cursor: pointer;
+}
+
+.settings-size-options span {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--mut);
+}
+
+.settings-size-options input:checked + span {
+  border-color: var(--ln);
+  background: var(--s1);
+  color: var(--ink);
+}
+
+.settings-size-options input:focus-visible + span {
+  outline: 2px solid var(--am);
+  outline-offset: -2px;
+}
+
+.settings-logout,
+.settings-confirm {
+  color: var(--settings-danger);
+}
+
+.settings-logout .settings-icon,
+.settings-dialog-actions .settings-confirm {
+  background: color-mix(in srgb, var(--settings-danger) 9%, var(--s1));
+}
+
+.settings-version {
+  margin: -.35rem 0 0;
+  text-align: center;
+  color: var(--mut);
+  font-size: .8rem;
+}
+
+.settings-dialog {
+  width: min(calc(100% - 2rem), 25rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--ln);
+  border-radius: 1rem;
+  background: var(--s1);
+  color: var(--ink);
+}
+
+.settings-dialog::backdrop {
+  background: rgb(0 0 0 / .55);
+}
+
+.settings-dialog h2 {
+  font-size: 1.17rem;
+}
+
+.settings-dialog p {
+  margin: .5rem 0 1rem;
+  color: var(--mut);
+}
+
+.settings-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.settings-dialog-actions button {
+  min-height: 3rem;
+  padding: .4rem .9rem;
+  border-radius: .65rem;
+  background: var(--s2);
+  font-weight: 700;
+}

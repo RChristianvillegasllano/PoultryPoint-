@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
@@ -8,7 +8,7 @@ import './privacy.css'
 export function PrivacyPolicyContent() {
   return (
     <article className="pp">
-      <p className="pp-updated">Last updated December 5, 2026</p>
+      <p className="pp-updated">Last updated December 6, 2026</p>
       <p className="pp-lead">
         PoultryPoint is a flock monitoring app for poultry houses. It shows temperature, humidity,
         sound, and how the birds are moving, and it tells you when a house needs a look. This
@@ -31,7 +31,8 @@ export function PrivacyPolicyContent() {
         <li><strong>Your name</strong></li>
         <li><strong>A Philippine mobile number or an email address</strong>, used to sign in and to send a reset message if you forget your password</li>
         <li><strong>A password</strong></li>
-        <li><strong>Your farm name</strong> and <strong>how many broiler houses</strong> you manage</li>
+        <li><strong>Your birthdate</strong> and the <strong>location</strong> you enter</li>
+        <li><strong>Your farm name</strong>, if you choose to provide it</li>
         <li>Your confirmation that you agree to the Terms of Service and this Privacy Policy</li>
       </ul>
       <p>
@@ -138,18 +139,24 @@ export function PrivacyPolicyContent() {
 }
 
 export function PrivacySheet({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  useLayoutEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal()
+  }, [])
+
   return (
-    <div className="privacy-sheet" role="dialog" aria-modal="true" aria-labelledby="privacy-sheet-title">
+    <dialog ref={dialog} className="privacy-sheet" aria-labelledby="privacy-sheet-title" onClose={onClose}>
       <div className="privacy-sheet-bar">
-        <button type="button" className="privacy-back" onClick={onClose}>
-          Back
-        </button>
+        <form method="dialog">
+          <button type="submit" className="privacy-back">Back</button>
+        </form>
         <h1 id="privacy-sheet-title">Privacy policy</h1>
       </div>
       <div className="privacy-sheet-body">
         <PrivacyPolicyContent />
       </div>
-    </div>
+    </dialog>
   )
 }
 

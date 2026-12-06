@@ -40,6 +40,9 @@ def sync_password(settings: DatabaseSettings, admin_password: str) -> None:
 
 def main() -> int:
     settings = DatabaseSettings()
+    if settings.database_url:
+        print("Use the local POSTGRES settings when syncing a local password.")
+        return 1
     if settings.postgres_host not in {"127.0.0.1", "localhost", "::1"}:
         print("This command requires a local PostgreSQL host.")
         return 1
