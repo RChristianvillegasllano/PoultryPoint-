@@ -17,6 +17,18 @@ For an Android debug build over USB, run `adb reverse tcp:8000 tcp:8000` with th
 device connected. For a device that connects directly to a hosted API, set
 `VITE_API_BASE_URL` to that HTTPS API origin before building and syncing Capacitor.
 
+## Use the Android app offline
+
+Log in once with **Remember this phone** enabled. The app saves an encrypted
+profile on the device and can reopen the dashboard offline until that session's
+original 12-hour expiry. To use a fingerprint, open **Settings → Sign-in →
+Set up fingerprint login** on a supported phone. Older saved sessions need one
+online launch to cache the profile.
+
+The dashboard, sample house readings, simulated controls, settings, and saved
+profile are available offline. Creating an account, password login, and saving
+profile changes require a connection to the PoultryPoint API.
+
 ## Run PoultryPoint with the development PC off
 
 Deploy the web app and FastAPI to an always-on container host with HTTPS, and

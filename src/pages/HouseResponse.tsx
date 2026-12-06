@@ -8,11 +8,25 @@ const controls = [
   { id: 'light', label: 'Alert light', icon: Lightbulb },
 ] as const
 
+export function HouseAlertReadings({ alerts }: { alerts: HouseResponseAlert[] }) {
+  return (
+    <ul className="house-alert-readings">
+      {alerts.map(({ metric, label, reading, limit, unit, outside }) => (
+        <li key={metric}>
+          <strong>{label}</strong>
+          <span>{reading}{unit} · {outside} {limit}{unit}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function HouseResponse({
-  alerts, devices, reviewed, onBack, onToggle, onReview,
+  alerts, devices, steps, reviewed, onBack, onToggle, onReview,
 }: {
   alerts: HouseResponseAlert[]
-  devices: HouseControls
+  devices?: HouseControls
+  steps: string[]
   reviewed: boolean
   onBack: () => void
   onToggle: (control: HouseControl) => void
@@ -25,17 +39,17 @@ export default function HouseResponse({
       </button>
       <section className="response-alerts" aria-labelledby="response-alert-heading">
         <h2 id="response-alert-heading"><TriangleAlert aria-hidden="true" /> Active alerts</h2>
-        <ul>
-          {alerts.map(({ metric, label, reading, limit, unit }) => (
-            <li key={metric}>
-              <strong>{label}</strong>
-              <span>{reading}{unit} · alert limit {limit}{unit}</span>
-            </li>
-          ))}
-        </ul>
+        <HouseAlertReadings alerts={alerts} />
       </section>
 
-      <section className="response-equipment" aria-labelledby="response-equipment-heading" aria-describedby="response-preview-description">
+      {steps.length > 0 && (
+        <section className="response-guide" aria-labelledby="response-guide-heading">
+          <h2 id="response-guide-heading">What to do now</h2>
+          <ul>{steps.map((step) => <li key={step}>{step}</li>)}</ul>
+        </section>
+      )}
+
+      {devices && <section className="response-equipment" aria-labelledby="response-equipment-heading" aria-describedby="response-preview-description">
         <h2 id="response-equipment-heading">Equipment</h2>
         <p id="response-preview-description">Simulation mode. These controls change the preview only.</p>
         <div className="response-control-list">
@@ -49,13 +63,13 @@ export default function HouseResponse({
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
       <div className="response-review">
         <button type="button" onClick={onReview} disabled={reviewed}>
-          {reviewed ? 'Alert reviewed' : 'Mark as reviewed'}
+          {reviewed ? 'Alerts reviewed' : 'Mark as reviewed'}
         </button>
-        <p>The alert stays active while the reading is above its limit.</p>
+        <p>Alerts stay active while readings are outside their limits.</p>
       </div>
     </div>
   )

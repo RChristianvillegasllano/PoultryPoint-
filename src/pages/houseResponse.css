@@ -32,7 +32,8 @@
 }
 
 .response-alerts h2,
-.response-equipment h2 {
+.response-equipment h2,
+.response-guide h2 {
   font-size: 1.14rem;
 }
 
@@ -46,7 +47,7 @@
   color: var(--bad);
 }
 
-.response-alerts ul {
+.house-alert-readings {
   display: grid;
   gap: .65rem;
   padding: 0;
@@ -54,16 +55,84 @@
   list-style: none;
 }
 
-.response-alerts li {
+.house-alert-readings li {
   display: grid;
   gap: .1rem;
 }
 
-.response-alerts li span,
+.house-alert-readings li span,
 .response-equipment p,
 .response-review p {
   color: var(--mut);
   font-size: .86rem;
+}
+
+.response-guide ul {
+  display: grid;
+  gap: .35rem;
+  margin: .55rem 0 0;
+  padding-inline-start: 1.2rem;
+  color: var(--mut);
+}
+
+.house-warning {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 3rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  padding: 1.15rem;
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #ef938a;
+  border-radius: 1rem;
+  background: linear-gradient(155deg, #ab211d, #791711);
+  color: #fff7f6;
+  box-shadow: 0 20px 50px rgb(48 4 2 / 50%);
+}
+
+.house-warning::backdrop { background: rgb(31 5 3 / 72%); }
+
+.house-warning h2 { margin: 0 0 .85rem; font-size: 1.35rem; }
+
+.house-warning-groups { display: grid; gap: .75rem; }
+
+.house-warning-group {
+  padding: .8rem;
+  border: 1px solid #d98178;
+  border-radius: .75rem;
+  background: #701311;
+}
+
+.house-warning-group h3 { margin: 0; font-size: 1.04rem; }
+
+.house-warning .house-alert-readings li span { color: #ffd9d5; }
+
+.house-warning .house-warning-open,
+.house-warning .house-warning-dismiss {
+  width: 100%;
+  min-height: 3rem;
+  padding: .45rem .65rem;
+  margin-top: .65rem;
+  border-radius: .65rem;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.house-warning .house-warning-open {
+  border: 1px solid #fff1ef;
+  background: #fff1ef;
+  color: #851713;
+}
+
+.house-warning .house-warning-dismiss {
+  border: 1px solid #ef938a;
+  background: transparent;
+  color: #fff7f6;
+}
+
+.house-warning button:focus-visible {
+  outline: 2px solid #fff7f6;
+  outline-offset: 3px;
 }
 
 .response-equipment p {

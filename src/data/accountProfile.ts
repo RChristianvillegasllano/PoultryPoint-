@@ -11,8 +11,14 @@ export function profileFieldErrors(prefix: string, details: AccountProfileInput,
   const errors: Record<string, string> = {}
   if (includeName && !details.full_name.trim()) errors[prefix + '-full_name'] = 'Enter your full name.'
   if (!details.birthdate) errors[prefix + '-birthdate'] = 'Enter your birthdate.'
-  else if (!/^\d{4}-\d{2}-\d{2}$/.test(details.birthdate) || details.birthdate > currentLocalDate()) {
-    errors[prefix + '-birthdate'] = 'Enter a birthdate that is today or earlier.'
+  else {
+    const date = new Date(details.birthdate + 'T00:00:00Z')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(details.birthdate) || details.birthdate.startsWith('0000-') ||
+      Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== details.birthdate) {
+      errors[prefix + '-birthdate'] = 'Enter a valid birthdate. Check the month, day and year.'
+    } else if (details.birthdate > currentLocalDate()) {
+      errors[prefix + '-birthdate'] = 'Birthdate must be today or earlier.'
+    }
   }
   if (!details.location.trim()) errors[prefix + '-location'] = 'Enter your city or municipality.'
   return errors

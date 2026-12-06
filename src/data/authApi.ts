@@ -37,7 +37,8 @@ export class AuthApiError extends Error {
 
 async function request<T>(
   path: string,
-  { body, token, method = 'POST' }: { body?: object; token?: string; method?: 'GET' | 'POST' | 'PUT' },
+  { body, token, method = 'POST', timeout = 12000 }:
+    { body?: object; token?: string; method?: 'GET' | 'POST' | 'PUT'; timeout?: number },
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body) headers['Content-Type'] = 'application/json'
@@ -53,8 +54,8 @@ async function request<T>(
         method,
         headers,
         data: body,
-        connectTimeout: 10000,
-        readTimeout: 12000,
+        connectTimeout: Math.min(10000, timeout),
+        readTimeout: timeout,
       })
       status = response.status
       data = response.data
@@ -64,7 +65,7 @@ async function request<T>(
         headers,
         body: body && JSON.stringify(body),
         cache: 'no-store',
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(timeout),
       })
       status = response.status
       data = status === 204 ? null : await response.json().catch(() => null)
@@ -93,8 +94,12 @@ export function loginAccount(contact: AccountContact, password: string) {
   return request<AuthSession>('/api/auth/login', { body: { ...contact, password } })
 }
 
-export function checkAccount(token: string) {
-  return request<Account>('/api/auth/me', { method: 'GET', token })
+export function checkAccount(token: string, timeout?: number) {
+  return request<Account>('/api/auth/me', { method: 'GET', token, timeout })
+}
+
+export function accountServiceUnavailable(error: unknown) {
+  return error instanceof AuthApiError && (error.status === 0 || error.status >= 500)
 }
 
 export function updateAccount(token: string, profile: AccountProfileInput) {

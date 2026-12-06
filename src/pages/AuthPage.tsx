@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Fingerprint } from 'lucide-react'
 import { PrivacyPolicyContent } from './PrivacyPolicy'
 import { TermsContent } from './TermsPage'
 import AuthBarnRoof from '../components/common/AuthBarnRoof'
@@ -7,12 +8,12 @@ import ProfileFields from '../components/common/ProfileFields'
 import { profileFieldErrors } from '../data/accountProfile'
 import { loginAccount, registerAccount } from '../data/authApi'
 import type { AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
-import { clearDeviceSession, deviceSessionInfo, hasDeviceSession, rememberDeviceSession, restoreDeviceSession } from '../data/deviceSession'
-import type { DeviceSessionInfo } from '../data/deviceSession'
+import { clearDeviceSession, deviceSessionInfo, fingerprintCanceled, hasDeviceSession, rememberDeviceSession, restoreDeviceSession } from '../data/deviceSession'
+import type { DeviceSessionInfo, RestoredDeviceSession } from '../data/deviceSession'
 import './auth.css'
 import './privacy.css'
 
-type View = 'welcome' | 'login' | 'signup' | 'forgot'
+type View = 'welcome' | 'login' | 'fingerprint' | 'signup' | 'forgot'
 type ContactMode = 'phone' | 'email'
 type Contact = { mode: ContactMode; phone: string; email: string }
 type Look = 'fwd' | 'down'
@@ -194,7 +195,10 @@ function ContactField({
   )
 }
 
-export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: AuthSession) => void }) {
+export default function AuthPage({ offline, onAuthSuccess }: {
+  offline: boolean
+  onAuthSuccess: (session: AuthSession, offline?: boolean) => void
+}) {
   const [view, setView] = useState<View>('welcome')
   const [signupStep, setSignupStep] = useState(1)
   const [returningToStep, setReturningToStep] = useState(false)
@@ -210,9 +214,8 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
   const [remember, setRemember] = useState(false)
-  const [fingerprintLock, setFingerprintLock] = useState(false)
   const [deviceInfo, setDeviceInfo] = useState<DeviceSessionInfo | null>(null)
-  const [unlockedSession, setUnlockedSession] = useState<AuthSession | null>(null)
+  const [unlockedSession, setUnlockedSession] = useState<RestoredDeviceSession | null>(null)
   const [largeText, setLargeText] = useState(false)
   const [look, setLook] = useState<Look>('fwd')
   const [wing, setWing] = useState<Wing>('down')
@@ -225,9 +228,11 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
   const submitting = useRef(false)
   const pwStr = passwordStrength(signupPassword)
   const working = pending || unlockedSession !== null
-  const lights = unlockedSession ? 6 : view === 'signup' ? signupStep * 2 : view === 'login' ? 2 : 0
+  const canUseFingerprint = Boolean(deviceInfo?.fingerprint && deviceInfo.locked)
+  const isSignIn = view === 'login' || view === 'fingerprint'
+  const lights = unlockedSession ? 6 : view === 'signup' ? signupStep * 2 : isSignIn ? 2 : 0
   const title = view === 'signup' ? signupTitles[signupStep - 1]
-    : view === 'login' ? deviceInfo?.firstName ? `Welcome back, ${deviceInfo.firstName}` : 'Welcome back'
+    : isSignIn ? deviceInfo?.firstName ? `Welcome back, ${deviceInfo.firstName}` : 'Welcome back'
     : view === 'forgot' ? 'Password recovery' : 'Welcome to your farm'
 
   useEffect(() => {
@@ -256,7 +261,7 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
 
   useEffect(() => {
     if (!unlockedSession) return
-    const timer = window.setTimeout(() => onAuthSuccess(unlockedSession), 710)
+    const timer = window.setTimeout(() => onAuthSuccess(unlockedSession.session, unlockedSession.offline), 710)
     return () => window.clearTimeout(timer)
   }, [onAuthSuccess, unlockedSession])
 
@@ -322,9 +327,9 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
     }
   }
 
-  function openBarn(session: AuthSession) {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) onAuthSuccess(session)
-    else setUnlockedSession(session)
+  function openBarn(session: AuthSession, offline = false) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) onAuthSuccess(session, offline)
+    else setUnlockedSession({ session, offline })
   }
 
   function loginWithFingerprint() {
@@ -335,9 +340,9 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
           setDeviceInfo(await deviceSessionInfo())
           throw new Error('Your saved session expired. Log in with your password.')
         }
-        openBarn(saved)
+        openBarn(saved.session, saved.offline)
       } catch (error) {
-        if (error && typeof error === 'object' && 'code' in error && error.code === 'FINGERPRINT_CANCELED') return
+        if (fingerprintCanceled(error)) return
         throw error
       }
     })
@@ -352,8 +357,11 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
       void sendAccountRequest(async () => {
         const session = await loginAccount(accountContact(loginContact), loginPassword)
         setLoginPassword('')
-        await clearDeviceSession().catch(() => {})
-        if (remember && deviceInfo) await rememberDeviceSession(session, deviceInfo.fingerprint && fingerprintLock).catch(() => {})
+        const keepFingerprint = canUseFingerprint && deviceInfo?.accountId === session.user.id
+        if (!keepFingerprint) {
+          await clearDeviceSession().catch(() => {})
+          if (remember && deviceInfo) await rememberDeviceSession(session, false).catch(() => {})
+        }
         openBarn(session)
       })
     }
@@ -406,24 +414,15 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
       <button type="button" className="auth-lnk auth-forgot" disabled={pending} onClick={() => changeView('forgot')}>
         Forgot password?
       </button>
-      {deviceInfo && (
-        <div className="auth-device-options">
-          <label className="auth-chk">
-            <input type="checkbox" checked={remember} disabled={working} onChange={(event) => setRemember(event.target.checked)} />
-            Keep me logged in
-          </label>
-          {remember && deviceInfo.fingerprint && (
-            <label className="auth-chk">
-              <input type="checkbox" checked={fingerprintLock} disabled={working} onChange={(event) => setFingerprintLock(event.target.checked)} />
-              Require fingerprint on return
-            </label>
-          )}
-          {deviceInfo.locked && deviceInfo.fingerprint && (
-            <button type="button" className="auth-btn auth-btn-secondary" disabled={working} onClick={loginWithFingerprint}>
-              Use fingerprint
-            </button>
-          )}
-        </div>
+      {deviceInfo && !canUseFingerprint && (
+        <label className="auth-chk auth-remember">
+          <input type="checkbox" checked={remember} disabled={working} aria-labelledby="auth-remember-title"
+            aria-describedby="auth-remember-hint" onChange={(event) => setRemember(event.target.checked)} />
+          <span>
+            <strong id="auth-remember-title">Remember this phone</strong>
+            <span id="auth-remember-hint">Skip typing your password next time.</span>
+          </span>
+        </label>
       )}
       <button type="button" className="auth-lnk auth-account-link" disabled={working}
         onClick={() => changeView('signup')}>New to PoultryPoint? <span>Create an account</span></button>
@@ -701,6 +700,7 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
           <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{title}</h1>
           {view === 'welcome' && <p>Check on your flock, wherever you are.</p>}
           {view === 'login' && <p>Log in to check on your flock.</p>}
+          {view === 'fingerprint' && <p>Touch your phone’s fingerprint sensor.</p>}
           {view === 'signup' && <p>Step {signupStep} of 3</p>}
         </div>
         {(view === 'welcome' || unlockedSession) && (
@@ -730,15 +730,30 @@ export default function AuthPage({ onAuthSuccess }: { onAuthSuccess: (session: A
           {view === 'forgot' && forgotView}
         </div>
         <div className="auth-actions" inert={Boolean(unlockedSession)}>
-          {view === 'welcome' && (
+          {view === 'welcome' && !canUseFingerprint && (
             <>
               <button type="button" className="auth-btn" onClick={() => changeView('login')}>Log in</button>
               <button type="button" className="auth-btn auth-btn-secondary" onClick={() => changeView('signup')}>Create account</button>
             </>
           )}
+          {(view === 'fingerprint' || (view === 'welcome' && canUseFingerprint)) && (
+            <>
+              {requestError && <p className="auth-request-error" role="alert">{requestError}</p>}
+              <button type="button" className="auth-btn auth-fingerprint" disabled={working || !canUseFingerprint}
+                onClick={() => {
+                  if (view === 'welcome') changeView('fingerprint')
+                  loginWithFingerprint()
+                }}>
+                <Fingerprint aria-hidden="true" /> {working ? 'Checking fingerprint…' : 'Log in with fingerprint'}
+              </button>
+              <button type="button" className="auth-btn auth-btn-secondary" disabled={working}
+                onClick={() => changeView('login')}>Use password instead</button>
+            </>
+          )}
           {(view === 'login' || view === 'signup') && (
             <>
               {requestError && <p className="auth-request-error" role="alert">{requestError}</p>}
+              {offline && !requestError && <p className="auth-sub" role="status">Connect to log in or create an account.</p>}
               <button type="submit" form={view + '-form'} className="auth-btn" disabled={working} data-working={working}>
                 <span aria-live="polite">
                   {working ? (view === 'login' ? 'Logging in…' : 'Creating account…')

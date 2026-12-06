@@ -18,6 +18,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -27,6 +28,7 @@ import javax.crypto.spec.GCMParameterSpec;
 public class DeviceSessionPlugin extends Plugin {
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private int sessionRevision = 0;
 
     private SharedPreferences saved() {
         return getContext().getSharedPreferences("poultry_device_session", Context.MODE_PRIVATE);
@@ -45,6 +47,36 @@ public class DeviceSessionPlugin extends Plugin {
         return prefs.contains("ciphertext") && prefs.getLong("expiresAt", 0) > System.currentTimeMillis();
     }
 
+    private String tokenHash(String token) throws Exception {
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
+        return Base64.encodeToString(hash, Base64.NO_WRAP);
+    }
+
+    private byte[] profileBinding(String token, long expiresAt) {
+        return (expiresAt + ":" + token).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void writeProfile(SharedPreferences.Editor editor, JSObject account, String token, long expiresAt)
+        throws Exception {
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        cipher.init(Cipher.ENCRYPT_MODE, key(false, true));
+        cipher.updateAAD(profileBinding(token, expiresAt));
+        editor.putString("profile", Base64.encodeToString(
+            cipher.doFinal(account.toString().getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP));
+        editor.putString("profileIv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP));
+    }
+
+    private JSObject readProfile(SharedPreferences prefs, String token, long expiresAt) throws Exception {
+        String snapshot = prefs.getString("profile", null);
+        String iv = prefs.getString("profileIv", null);
+        if (snapshot == null || iv == null) return null;
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        cipher.init(Cipher.DECRYPT_MODE, key(false, false),
+            new GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)));
+        cipher.updateAAD(profileBinding(token, expiresAt));
+        return new JSObject(new String(cipher.doFinal(Base64.decode(snapshot, Base64.NO_WRAP)), StandardCharsets.UTF_8));
+    }
+
     @PluginMethod
     public void info(PluginCall call) {
         boolean active = hasSession();
@@ -52,7 +84,11 @@ public class DeviceSessionPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("fingerprint", fingerprint);
         result.put("locked", active && saved().getBoolean("locked", false));
-        if (active) result.put("firstName", saved().getString("firstName", ""));
+        if (active) {
+            result.put("firstName", saved().getString("firstName", ""));
+            int accountId = saved().getInt("accountId", 0);
+            if (accountId > 0) result.put("accountId", accountId);
+        }
         call.resolve(result);
     }
 
@@ -80,6 +116,7 @@ public class DeviceSessionPlugin extends Plugin {
     public void remember(PluginCall call) {
         String token = call.getString("token");
         Long expiresAt = call.getLong("expiresAt");
+        JSObject account = call.getObject("account");
         boolean locked = Boolean.TRUE.equals(call.getBoolean("locked"));
         if (token == null || token.isEmpty() || expiresAt == null || expiresAt <= System.currentTimeMillis()) {
             call.reject("Sign in again to remember this session.");
@@ -89,6 +126,9 @@ public class DeviceSessionPlugin extends Plugin {
             call.reject("Fingerprint sign-in is unavailable on this device.");
             return;
         }
+        SharedPreferences prefs = saved();
+        int revision;
+        synchronized (prefs) { revision = sessionRevision; }
         try {
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             try {
@@ -101,12 +141,25 @@ public class DeviceSessionPlugin extends Plugin {
             }
             useCipher(call, cipher, locked, "Enable fingerprint sign-in", approved -> {
                 byte[] encrypted = approved.doFinal(token.getBytes(StandardCharsets.UTF_8));
-                if (!saved().edit()
-                    .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-                    .putString("iv", Base64.encodeToString(approved.getIV(), Base64.NO_WRAP))
-                    .putLong("expiresAt", expiresAt)
-                    .putString("firstName", call.getString("firstName", ""))
-                    .putBoolean("locked", locked).commit()) throw new IllegalStateException("Storage unavailable");
+                synchronized (prefs) {
+                    if (revision != sessionRevision || expiresAt <= System.currentTimeMillis()) {
+                        call.reject("Log in again to remember this session.");
+                        return;
+                    }
+                    SharedPreferences.Editor editor = prefs.edit().clear()
+                        .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                        .putString("iv", Base64.encodeToString(approved.getIV(), Base64.NO_WRAP))
+                        .putString("tokenHash", tokenHash(token))
+                        .putLong("expiresAt", expiresAt)
+                        .putString("firstName", call.getString("firstName", ""))
+                        .putBoolean("locked", locked);
+                    if (account != null) {
+                        editor.putInt("accountId", account.optInt("id"));
+                        writeProfile(editor, account, token, expiresAt);
+                    }
+                    if (!editor.commit()) throw new IllegalStateException("Storage unavailable");
+                    sessionRevision++;
+                }
                 call.resolve();
             });
         } catch (Exception error) {
@@ -134,14 +187,25 @@ public class DeviceSessionPlugin extends Plugin {
             cipher.init(Cipher.DECRYPT_MODE, key(locked, false),
                 new GCMParameterSpec(128, Base64.decode(prefs.getString("iv", ""), Base64.NO_WRAP)));
             useCipher(call, cipher, locked, "Log in to PoultryPoint", approved -> {
-                if (expiresAt <= System.currentTimeMillis() || !ciphertext.equals(saved().getString("ciphertext", null))) {
-                    call.resolve(new JSObject());
-                    return;
-                }
-                byte[] decoded = approved.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP));
                 JSObject result = new JSObject();
-                result.put("token", new String(decoded, StandardCharsets.UTF_8));
-                result.put("expiresAt", expiresAt);
+                synchronized (prefs) {
+                    if (expiresAt <= System.currentTimeMillis() || !ciphertext.equals(prefs.getString("ciphertext", null))) {
+                        call.resolve(result);
+                        return;
+                    }
+                    String token = new String(approved.doFinal(Base64.decode(ciphertext, Base64.NO_WRAP)),
+                        StandardCharsets.UTF_8);
+                    // Upgrade remembered sessions created before the offline profile cache.
+                    if (!prefs.contains("tokenHash")) prefs.edit().putString("tokenHash", tokenHash(token)).commit();
+                    result.put("token", token);
+                    result.put("expiresAt", expiresAt);
+                    try {
+                        JSObject account = readProfile(prefs, token, expiresAt);
+                        if (account != null) result.put("account", account);
+                    } catch (Exception ignored) {
+                        // An unreadable cache still allows the server to verify the token.
+                    }
+                }
                 call.resolve(result);
             });
         } catch (Exception error) {
@@ -150,9 +214,34 @@ public class DeviceSessionPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cacheAccount(PluginCall call) {
+        String token = call.getString("token");
+        JSObject account = call.getObject("account");
+        SharedPreferences prefs = saved();
+        try {
+            synchronized (prefs) {
+                if (token != null && account != null && hasSession() && tokenHash(token).equals(prefs.getString("tokenHash", ""))) {
+                    SharedPreferences.Editor editor = prefs.edit()
+                        .putString("firstName", call.getString("firstName", ""))
+                        .putInt("accountId", account.optInt("id"));
+                    writeProfile(editor, account, token, prefs.getLong("expiresAt", 0));
+                    if (!editor.commit()) throw new IllegalStateException("Storage unavailable");
+                }
+            }
+            call.resolve();
+        } catch (Exception error) {
+            call.reject("This device could not update the saved profile.");
+        }
+    }
+
+    @PluginMethod
     public void clear(PluginCall call) {
-        if (saved().edit().clear().commit()) call.resolve();
-        else call.reject("This device could not clear the saved session.");
+        SharedPreferences prefs = saved();
+        synchronized (prefs) {
+            sessionRevision++;
+            if (prefs.edit().clear().commit()) call.resolve();
+            else call.reject("This device could not clear the saved session.");
+        }
     }
 
     private interface CipherAction {

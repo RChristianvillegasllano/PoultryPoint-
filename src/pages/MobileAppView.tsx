@@ -2,17 +2,16 @@ import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Capacitor } from '@capacitor/core'
 import type { Account, AccountProfileInput, AuthSession } from '../data/authApi'
-import { getHouseResponseAlerts, initialHouseControls } from '../data/houseResponse'
-import type { HouseControl, HouseControls } from '../data/houseResponse'
+import { initialHouseControls } from '../data/houseResponse'
+import type { HouseControl, HouseControls, HouseMetric as MetricKey, HouseResponseAlert } from '../data/houseResponse'
 import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import AuthPage from './AuthPage'
-import HouseResponse from './HouseResponse'
+import HouseResponse, { HouseAlertReadings } from './HouseResponse'
 import MobileSettings from './MobileSettings'
 import { PrivacySheet } from './PrivacyPolicy'
 import './mobile.css'
 
-type MetricKey = 'temp' | 'hum' | 'snd' | 'mov'
 type HouseKey = 'h1' | 'h2' | 'h3'
 type ScreenTab = 'home' | 'house' | 'live' | 'trends' | 'settings' | 'response'
 
@@ -224,16 +223,21 @@ const H: Record<HouseKey, HouseData> = {
 }
 
 const cur = (h: HouseKey, k: MetricKey) => H[h].s[k][H[h].s[k].length - 1]
-const responseAlertsFor = (house: HouseKey) => getHouseResponseAlerts(
-  { temperature: cur(house, 'temp'), sound: cur(house, 'snd'), movement: cur(house, 'mov') },
-  { temperature: M.temp.hi, sound: M.snd.hi, movement: M.mov.hi },
-)
 const st = (h: HouseKey, k: MetricKey) => {
   const v = cur(h, k)
   const m = M[k]
   return v < m.lo ? m.low : v > m.hi ? m.high : null
 }
 const bk = (h: HouseKey) => (Object.keys(M) as MetricKey[]).filter((k) => st(h, k))
+const responseAlertsFor = (house: HouseKey): HouseResponseAlert[] => bk(house).map((metric) => {
+  const { name, lo, hi, unit } = M[metric]
+  const reading = cur(house, metric)
+  const below = reading < lo
+  return { metric, label: `${name} · ${st(house, metric)}`, reading, limit: below ? lo : hi, unit,
+    outside: below ? 'below' : 'above' }
+})
+const canUseHouseControls = (alerts: HouseResponseAlert[]) =>
+  alerts.some(({ metric, outside }) => metric !== 'hum' && outside === 'above')
 const fmt = (v: number) => (Number.isInteger(v) ? v.toString() : v.toFixed(1))
 const u = (k: MetricKey) => (M[k].unit === '/100' ? '' : M[k].unit)
 const val = (h: HouseKey, k: MetricKey) => fmt(cur(h, k)) + u(k)
@@ -325,11 +329,13 @@ function MetricIcon({ k }: { k: MetricKey }) {
 }
 
 export default function MobileAppView({
-  account, onAuthSuccess, onSaveProfile, onLogout,
+  account, offline, onAuthSuccess, onSaveProfile, onSetFingerprint, onLogout,
 }: {
   account: Account | null
-  onAuthSuccess: (session: AuthSession) => void
+  offline: boolean
+  onAuthSuccess: (session: AuthSession, offline?: boolean) => void
   onSaveProfile: (details: AccountProfileInput) => Promise<void>
+  onSetFingerprint: (enabled: boolean) => Promise<void>
   onLogout: () => void
 }) {
   const [showSplash, setShowSplash] = useState(true)
@@ -388,7 +394,10 @@ export default function MobileAppView({
       {account ? (
         <MobileDashboard
           account={account}
+          offline={offline}
+          showAlerts={!showSplash}
           onSaveProfile={onSaveProfile}
+          onSetFingerprint={onSetFingerprint}
           onLogout={onLogout}
           isDarkMode={isDarkMode}
           isBigText={isBigText}
@@ -396,17 +405,20 @@ export default function MobileAppView({
           toggleBigText={setIsBigText}
         />
       ) : (
-        <AuthPage onAuthSuccess={onAuthSuccess} />
+        <AuthPage offline={offline} onAuthSuccess={onAuthSuccess} />
       )}
     </>
   )
 }
 
 function MobileDashboard({
-  account, onSaveProfile, onLogout, isDarkMode, isBigText, toggleTheme, toggleBigText,
+  account, offline, showAlerts, onSaveProfile, onSetFingerprint, onLogout, isDarkMode, isBigText, toggleTheme, toggleBigText,
 }: {
   account: Account
+  offline: boolean
+  showAlerts: boolean
   onSaveProfile: (details: AccountProfileInput) => Promise<void>
+  onSetFingerprint: (enabled: boolean) => Promise<void>
   onLogout: () => void
   isDarkMode: boolean
   isBigText: boolean
@@ -419,6 +431,7 @@ function MobileDashboard({
   const [houseControls, setHouseControls] = useState<Partial<Record<HouseKey, HouseControls>>>({})
   const scrollRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const alertDialog = useRef<HTMLDialogElement>(null)
   const [house, setHouse] = useState<HouseKey>('h1')
   const [houseDir, setHouseDir] = useState<'forward' | 'backward'>('forward')
   const [metric, setMetric] = useState<MetricKey>('temp')
@@ -431,9 +444,6 @@ function MobileDashboard({
   }
   const [yest, setYest] = useState(false)
   const [dismissedAlerts, setDismissedAlerts] = useState<Partial<Record<HouseKey, boolean>>>({})
-  const [dismissedLiveAlerts, setDismissedLiveAlerts] = useState<Partial<Record<HouseKey, boolean>>>({})
-  const [showTodoModal, setShowTodoModal] = useState(false)
-  const [offline, setOffline] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [selectedCage, setSelectedCage] = useState<number | null>(null)
   const [isPlayingSound, setIsPlayingSound] = useState(false)
@@ -447,20 +457,15 @@ function MobileDashboard({
     if (tab === 'response') headingRef.current?.focus({ preventScroll: true })
   }, [tab])
 
-  function dismissAlert(target: HouseKey) {
-    setDismissedAlerts((previous) => ({ ...previous, [target]: true }))
+  function dismissAlerts(targets: HouseKey[]) {
+    setDismissedAlerts((previous) => ({ ...previous, ...Object.fromEntries(targets.map((target) => [target, true])) }))
   }
 
-  function openHouseActions(target: HouseKey) {
+  function openHouseActions(target: HouseKey, dismissed = [target]) {
     changeHouse(target)
-    dismissAlert(target)
-    if (responseAlertsFor(target).length) {
-      if (tab !== 'response') setResponseBackTab(tab)
-      setTab('response')
-    } else {
-      if (target !== house) setTab('house')
-      setShowTodoModal(true)
-    }
+    dismissAlerts(dismissed)
+    if (tab !== 'response') setResponseBackTab(tab)
+    setTab('response')
   }
 
   function toggleHouseControl(control: HouseControl) {
@@ -476,7 +481,7 @@ function MobileDashboard({
       case 'home':
         return {
           title: 'PoultryPoint',
-          sub: offline ? 'Offline · last updated 12:00 PM' : 'Updated 2 min ago · Demo data',
+          sub: 'Sample readings',
         }
       case 'house':
         return {
@@ -485,8 +490,8 @@ function MobileDashboard({
         }
       case 'live':
         return {
-          title: 'Live',
-          sub: 'See and hear your house',
+          title: offline ? 'House preview' : 'Live',
+          sub: offline ? 'Sample camera and sound activity' : 'See and hear your house',
         }
       case 'trends':
         return {
@@ -496,7 +501,7 @@ function MobileDashboard({
       case 'settings':
         return { title: 'Settings' }
       case 'response':
-        return { title: 'House controls', sub: H[house].name }
+        return { title: 'House alerts', sub: H[house].name }
     }
   }
 
@@ -506,13 +511,19 @@ function MobileDashboard({
   const badHouses = (Object.keys(H) as HouseKey[]).filter(
     (h) => bk(h).length > 0 && !checked[h]
   )
-  const alertHouse = badHouses.find((target) => !dismissedAlerts[target])
-  const popupResponse = alertHouse ? responseAlertsFor(alertHouse)[0] : undefined
+  const pendingAlertHouses = badHouses.filter((target) => !dismissedAlerts[target])
+  const showHouseWarning = showAlerts && !showPrivacy && tab !== 'response' && pendingAlertHouses.length > 0
   const responseAlerts = responseAlertsFor(house)
+  const hasEquipmentActions = canUseHouseControls(responseAlerts)
   const isHouseBad = bk(house).length > 0
   const hData = H[house]
   const hStat = houseStatus(house)
   const badMetrics = bk(house)
+
+  useEffect(() => {
+    const dialog = alertDialog.current
+    if (showHouseWarning && dialog && !dialog.open) dialog.showModal()
+  }, [showHouseWarning])
 
   // Interactive Trends Chart calculations
   const mSpec = M[metric]
@@ -566,119 +577,38 @@ function MobileDashboard({
   return (
     <div className="app" data-s={isHouseBad ? 'bad' : 'ok'}>
       {showPrivacy && <PrivacySheet onClose={() => setShowPrivacy(false)} />}
-      {/* Immediate Attention Emergency Red Pop-up */}
-      {alertHouse && tab !== 'response' && !showTodoModal && (
-        <div className="alert-popup-backdrop" role="dialog" aria-modal="true"
-          aria-labelledby="house-alert-title" aria-describedby="house-alert-description">
-          <div className="alert-popup-card">
-            <button
-              type="button"
-              className="alert-popup-close"
-              aria-label="Dismiss alert"
-              onClick={() => dismissAlert(alertHouse)}
-            >
-              ✕
-            </button>
-            <div className="alert-popup-beacon">
-              <span className="alert-popup-beacon-ring" />
-              <div className="alert-popup-beacon-icon">
-                <svg viewBox="0 0 24 24">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
-                </svg>
-              </div>
-            </div>
-            <div className="alert-popup-tag">Immediate Attention Required</div>
-            <h2 id="house-alert-title">{H[alertHouse].name} Critical Alert</h2>
-            <p className="alert-popup-msg" id="house-alert-description">
-              {popupResponse
-                ? <><strong>{popupResponse.label}</strong> ({popupResponse.reading}{popupResponse.unit}). Check this house.</>
-                : <><strong>{st(alertHouse, bk(alertHouse)[0])}</strong> ({val(alertHouse, bk(alertHouse)[0])}). Check this house.</>}
-            </p>
-            <div className="alert-popup-actions">
-              <button
-                type="button"
-                className="alert-popup-btn-sec"
-                onClick={() => dismissAlert(alertHouse)}
-              >
-                Dismiss
-              </button>
-              <button
-                type="button"
-                className="alert-popup-btn-primary"
-                onClick={() => openHouseActions(alertHouse)}
-              >
-                {popupResponse ? 'Open house controls' : 'Inspect house'}
-              </button>
-            </div>
+      {showHouseWarning && (
+        <dialog ref={alertDialog} className="house-warning" aria-labelledby="house-alert-title"
+          onClose={() => dismissAlerts(pendingAlertHouses)}>
+          <h2 id="house-alert-title">House alerts</h2>
+          <div className="house-warning-groups">
+            {pendingAlertHouses.map((target) => {
+              const alerts = responseAlertsFor(target)
+              const hasControls = canUseHouseControls(alerts)
+              return (
+                <section key={target} className="house-warning-group" aria-labelledby={`house-alert-${target}`}>
+                  <h3 id={`house-alert-${target}`}>{H[target].name}</h3>
+                  <HouseAlertReadings alerts={alerts} />
+                  <button type="button" className="house-warning-open"
+                    aria-label={hasControls ? `Open ${H[target].name} controls` : `View ${H[target].name} alerts`}
+                    onClick={() => openHouseActions(target, pendingAlertHouses)}>
+                    {hasControls ? 'Open house controls' : 'View alert details'}
+                  </button>
+                </section>
+              )
+            })}
           </div>
-        </div>
-      )}
-
-      {/* What to do now Action Pop-up Modal */}
-      {showTodoModal && isHouseBad && (
-        <div
-          className="alert-popup-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setShowTodoModal(false)}
-        >
-          <div
-            className="todo-modal-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="todo-modal-close"
-              aria-label="Close action guide"
-              onClick={() => setShowTodoModal(false)}
-            >
-              ✕
-            </button>
-            <div className="todo-modal-header">
-              <span className="todo-modal-pill">Action Guide</span>
-              <h3>What to do now</h3>
-              <p>
-                {hData.name} is currently <strong>{st(house, badMetrics[0])}</strong> ({val(house, badMetrics[0])}). Follow these corrective steps:
-              </p>
-            </div>
-            <ol className="todo-modal-list">
-              {M[badMetrics[0]].tip.map((tipText, i) => (
-                <li key={i}>
-                  <b>{i + 1}</b>
-                  <span>{tipText}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="todo-modal-actions">
-              <button
-                type="button"
-                className="todo-modal-btn-done"
-                onClick={() => {
-                  setChecked((prev) => ({ ...prev, [house]: true }))
-                  setShowTodoModal(false)
-                }}
-              >
-                ✓ I’ve checked & applied
-              </button>
-              <button
-                type="button"
-                className="todo-modal-btn-cancel"
-                onClick={() => setShowTodoModal(false)}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+          <form method="dialog">
+            <button type="submit" className="house-warning-dismiss">Dismiss all</button>
+          </form>
+        </dialog>
       )}
 
       {/* Offline Banner indicator */}
       {offline && tab !== 'settings' && (
         <div className="banner show off" role="status">
           <i />
-          <span>Offline preview is on. Showing sample readings.</span>
+          <span>Offline. Showing sample readings and your saved profile.</span>
         </div>
       )}
 
@@ -785,13 +715,13 @@ function MobileDashboard({
 
               <h2 className={`hl ${isHouseBad ? 'bad' : ''}`}>
                 {isHouseBad
-                  ? `${hData.name} is ${(st(house, badMetrics[0]) || '').toLowerCase().replace('too ', 'too ')}`
+                  ? `${hData.name} needs attention`
                   : 'Your birds are happy'}
               </h2>
               <p>
                 {isHouseBad
                   ? checked[house]
-                    ? 'You reviewed this alert. The reading still needs attention.'
+                    ? 'You reviewed these alerts. Readings are still outside their limits.'
                     : 'Open the house to see what to do.'
                   : 'Everything is in the safe range.'}
               </p>
@@ -799,15 +729,14 @@ function MobileDashboard({
                 type="button"
                 className={`cta ${isHouseBad ? (checked[house] ? 'done' : 'bad') : ''}`}
                 onClick={() => {
-                  if (isHouseBad && (!checked[house] || responseAlerts.length)) {
+                  if (isHouseBad) {
                     openHouseActions(house)
                   } else {
                     setTab('house')
                   }
                 }}
               >
-                {responseAlerts.length ? 'Open house controls'
-                  : isHouseBad ? (checked[house] ? '✓ Checked' : 'See what to do') : 'See house details'}
+                {hasEquipmentActions ? 'Open house controls' : isHouseBad ? 'View house alerts' : 'See house details'}
               </button>
             </div>
           </div>
@@ -1157,7 +1086,7 @@ function MobileDashboard({
             {isHouseBad && (
               <div className="inside-alert-banner">
                 <div className="inside-alert-text">
-                  <b>{st(house, badMetrics[0])} detected</b>
+                  <b>{responseAlerts.length} active {responseAlerts.length === 1 ? 'alert' : 'alerts'}</b>
                   <span>{checked[house] ? 'Alert reviewed' : 'Immediate action recommended'}</span>
                 </div>
                 <button
@@ -1165,7 +1094,7 @@ function MobileDashboard({
                   className="inside-alert-btn"
                   onClick={() => openHouseActions(house)}
                 >
-                  {responseAlerts.length ? 'House controls' : 'View guide'}
+                  {hasEquipmentActions ? 'House controls' : 'View alerts'}
                 </button>
               </div>
             )}
@@ -1176,29 +1105,6 @@ function MobileDashboard({
             LIVE SCREEN (18 Chicken Cages & Audio Stream)
            ============================================================== */}
         <section className={`screen ${tab === 'live' ? 'on' : ''}`}>
-          {/* Top Alert Banner if house needs attention */}
-          {isHouseBad && !dismissedLiveAlerts[house] && (
-            <div className="live-alert-strip">
-              <span className="live-alert-dot" />
-              <span>{hData.name} needs attention ({st(house, badMetrics[0])})</span>
-              <button
-                type="button"
-                className="live-alert-view"
-                onClick={() => openHouseActions(house)}
-              >
-                {responseAlerts.length ? 'Controls' : 'View guide'}
-              </button>
-              <button
-                type="button"
-                className="live-alert-dismiss"
-                aria-label="Dismiss live alert"
-                onClick={() => setDismissedLiveAlerts((previous) => ({ ...previous, [house]: true }))}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
           {/* House Selector */}
           <div className="hch" role="group" aria-label="Choose house" style={{ margin: '10px 0 14px' }}>
             {(Object.keys(H) as HouseKey[]).map((k) => (
@@ -1219,13 +1125,13 @@ function MobileDashboard({
             {/* Live Camera / Cage Grid Viewport */}
             <div className="live-viewport-card">
               <div className="live-viewport-badge">
-                <span className="live-rec-dot" />
-                <span>LIVE</span>
+                {!offline && <span className="live-rec-dot" />}
+                <span>{offline ? 'SAMPLE' : 'LIVE'}</span>
               </div>
               <button
                 type="button"
                 className="live-pause-btn"
-                aria-label={isLivePaused ? 'Play stream' : 'Pause stream'}
+                aria-label={`${isLivePaused ? 'Play' : 'Pause'} ${offline ? 'preview' : 'stream'}`}
                 onClick={() => setIsLivePaused(!isLivePaused)}
               >
                 {isLivePaused ? '▶' : '❚❚'}
@@ -1381,7 +1287,7 @@ function MobileDashboard({
                     onClick={() => setActiveMoment('live')}
                   >
                     <span className="moment-play-icon">▶</span>
-                    <span>Live now</span>
+                    <span>{offline ? 'Sample feed' : 'Live now'}</span>
                   </button>
                   <button
                     type="button"
@@ -1446,7 +1352,8 @@ function MobileDashboard({
           <section className="screen on">
             <HouseResponse
               alerts={responseAlerts}
-              devices={houseControls[house] ?? initialHouseControls}
+              devices={hasEquipmentActions ? houseControls[house] ?? initialHouseControls : undefined}
+              steps={[...new Set(responseAlerts.flatMap(({ metric, outside }) => outside === 'above' ? M[metric].tip : []))]}
               reviewed={Boolean(checked[house])}
               onBack={() => {
                 if (scrollRef.current) scrollRef.current.scrollTop = 0
@@ -1465,12 +1372,12 @@ function MobileDashboard({
           <MobileSettings
             account={account}
             onSaveProfile={onSaveProfile}
+            onSetFingerprint={onSetFingerprint}
             dark={isDarkMode}
             largeText={isBigText}
             offline={offline}
             onToggleTheme={toggleTheme}
             onTextSize={toggleBigText}
-            onToggleOffline={() => setOffline((current) => !current)}
             onPrivacy={() => setShowPrivacy(true)}
             onLogout={onLogout}
           />

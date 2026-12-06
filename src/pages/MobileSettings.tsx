@@ -1,12 +1,14 @@
-import { useRef, useState } from 'react'
-import { ChevronRight, LogOut, Moon, Pencil, Shield, Type, UserRound, WifiOff } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronRight, Fingerprint, LogOut, Moon, Pencil, Shield, Type, UserRound, Wifi, WifiOff } from 'lucide-react'
 import type { Account, AccountProfileInput } from '../data/authApi'
+import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../data/deviceSession'
+import type { DeviceSessionInfo } from '../data/deviceSession'
 import ProfileEditDialog from '../components/common/ProfileEditDialog'
 import ProfileSummary from '../components/common/ProfileSummary'
 import './settings.css'
 
 export default function MobileSettings({
-  account, dark, largeText, offline, onToggleTheme, onTextSize, onToggleOffline, onPrivacy, onSaveProfile, onLogout,
+  account, dark, largeText, offline, onToggleTheme, onTextSize, onPrivacy, onSaveProfile, onSetFingerprint, onLogout,
 }: {
   account: Account
   dark: boolean
@@ -14,14 +16,41 @@ export default function MobileSettings({
   offline: boolean
   onToggleTheme: () => void
   onTextSize: (large: boolean) => void
-  onToggleOffline: () => void
   onPrivacy: () => void
   onSaveProfile: (details: AccountProfileInput) => Promise<void>
+  onSetFingerprint: (enabled: boolean) => Promise<void>
   onLogout: () => void
 }) {
   const logoutDialog = useRef<HTMLDialogElement>(null)
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [deviceInfo, setDeviceInfo] = useState<DeviceSessionInfo | null>(null)
+  const [fingerprintBusy, setFingerprintBusy] = useState(false)
+  const [fingerprintError, setFingerprintError] = useState('')
+
+  useEffect(() => {
+    if (!hasDeviceSession()) return
+    let mounted = true
+    void deviceSessionInfo().then((info) => { if (mounted) setDeviceInfo(info) }).catch(() => {})
+    return () => { mounted = false }
+  }, [])
+
+  async function toggleFingerprint() {
+    if (!deviceInfo || fingerprintBusy) return
+    const enable = !deviceInfo.locked
+    setFingerprintBusy(true)
+    setFingerprintError('')
+    try {
+      await onSetFingerprint(enable)
+      setDeviceInfo(await deviceSessionInfo())
+    } catch (error) {
+      if (!fingerprintCanceled(error)) {
+        setFingerprintError(error instanceof Error ? error.message : 'Could not change fingerprint sign-in. Try again.')
+      }
+    } finally {
+      setFingerprintBusy(false)
+    }
+  }
 
   return (
     <div className="settings">
@@ -38,16 +67,40 @@ export default function MobileSettings({
           </div>
           <ProfileSummary account={account} />
           <button type="button" className="settings-row settings-action settings-profile-edit"
+            disabled={offline} aria-describedby={offline ? 'settings-offline-profile' : undefined}
             onClick={() => { setSaved(false); setEditing(true) }}>
             <span className="settings-icon"><Pencil aria-hidden="true" /></span>
             <strong className="settings-copy">Edit profile</strong>
             <ChevronRight className="settings-chevron" aria-hidden="true" />
           </button>
         </div>
+        {offline && <p className="settings-profile-status" id="settings-offline-profile">Reconnect to edit your saved profile.</p>}
         {saved && <p className="settings-profile-status" role="status">Profile saved.</p>}
         {editing && <ProfileEditDialog account={account} onSave={onSaveProfile}
           onClose={(updated) => { setEditing(false); setSaved(updated) }} />}
       </section>
+
+      {(deviceInfo?.fingerprint || deviceInfo?.locked) && (
+        <section className="settings-group" aria-labelledby="settings-sign-in">
+          <h2 id="settings-sign-in">Sign-in</h2>
+          <div className="settings-card">
+            <button type="button" className="settings-row settings-action" onClick={toggleFingerprint}
+              disabled={fingerprintBusy} aria-labelledby="settings-fingerprint-label" aria-describedby="settings-fingerprint-hint">
+              <span className="settings-icon"><Fingerprint aria-hidden="true" /></span>
+              <span className="settings-copy">
+                <strong id="settings-fingerprint-label">
+                  {fingerprintBusy ? 'One moment…' : deviceInfo.locked ? 'Turn off fingerprint login' : 'Set up fingerprint login'}
+                </strong>
+                <span id="settings-fingerprint-hint" role="status">
+                  {deviceInfo.locked ? 'On. Turning it off clears saved sign-in on this phone.' : 'Use your fingerprint the next time you open the app.'}
+                </span>
+              </span>
+              <ChevronRight className="settings-chevron" aria-hidden="true" />
+            </button>
+          </div>
+          {fingerprintError && <p className="settings-profile-status" role="alert">{fingerprintError}</p>}
+        </section>
+      )}
 
       <section className="settings-group" aria-labelledby="settings-display">
         <h2 id="settings-display">Display</h2>
@@ -76,16 +129,13 @@ export default function MobileSettings({
       <section className="settings-group" aria-labelledby="settings-monitoring">
         <h2 id="settings-monitoring">Monitoring</h2>
         <div className="settings-card">
-          <button type="button" className="settings-row settings-action" role="switch" aria-checked={offline}
-            aria-labelledby="settings-offline-label" aria-describedby="settings-offline-description"
-            onClick={onToggleOffline}>
-            <span className="settings-icon"><WifiOff aria-hidden="true" /></span>
+          <div className="settings-row">
+            <span className="settings-icon">{offline ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}</span>
             <span className="settings-copy">
-              <strong id="settings-offline-label">Offline preview</strong>
-              <span id="settings-offline-description">Simulate a lost connection with sample readings.</span>
+              <strong>Connection</strong>
+              <span role="status">{offline ? 'Offline · saved profile and sample readings available' : 'Online'}</span>
             </span>
-            <span className="settings-switch" aria-hidden="true" />
-          </button>
+          </div>
         </div>
       </section>
 
