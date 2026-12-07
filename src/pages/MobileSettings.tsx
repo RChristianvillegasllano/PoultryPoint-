@@ -1,26 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Fingerprint, LogOut, Moon, Pencil, Shield, Type, UserRound, Wifi, WifiOff } from 'lucide-react'
-import type { Account, AccountProfileInput } from '../data/authApi'
+import { ChevronRight, Fingerprint, LogOut, Moon, Pencil, Shield, Type, Wifi, WifiOff } from 'lucide-react'
+import type { Account } from '../data/authApi'
+import { useAuth } from '../context/useAuth'
 import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../data/deviceSession'
 import type { DeviceSessionInfo } from '../data/deviceSession'
 import ProfileEditDialog from '../components/common/ProfileEditDialog'
 import ProfileSummary from '../components/common/ProfileSummary'
+import { PoultryLogoIcon } from '../components/common/PoultryLogo'
+import { displayPhoneNumber } from '../data/accountProfile'
 import './settings.css'
 
 export default function MobileSettings({
-  account, dark, largeText, offline, onToggleTheme, onTextSize, onPrivacy, onSaveProfile, onSetFingerprint, onLogout,
+  account, dark, largeText, onToggleTheme, onTextSize, onPrivacy,
 }: {
   account: Account
   dark: boolean
   largeText: boolean
-  offline: boolean
   onToggleTheme: () => void
   onTextSize: (large: boolean) => void
   onPrivacy: () => void
-  onSaveProfile: (details: AccountProfileInput) => Promise<void>
-  onSetFingerprint: (enabled: boolean) => Promise<void>
-  onLogout: () => void
 }) {
+  const { offline, saveProfile, setFingerprintSignIn, logout } = useAuth()
   const logoutDialog = useRef<HTMLDialogElement>(null)
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -41,7 +41,7 @@ export default function MobileSettings({
     setFingerprintBusy(true)
     setFingerprintError('')
     try {
-      await onSetFingerprint(enable)
+      await setFingerprintSignIn(enable)
       setDeviceInfo(await deviceSessionInfo())
     } catch (error) {
       if (!fingerprintCanceled(error)) {
@@ -56,13 +56,13 @@ export default function MobileSettings({
     <div className="settings">
       <section className="settings-group" aria-labelledby="settings-account">
         <h2 id="settings-account">Account</h2>
-        <div className="settings-card">
+        <div className="settings-card brand-card">
           <div className="settings-row">
-            <span className="settings-icon settings-avatar"><UserRound aria-hidden="true" /></span>
+            <span className="settings-avatar"><PoultryLogoIcon size="100%" /></span>
             <div className="settings-copy">
               <strong>{account.full_name}</strong>
               {account.email && <span>{account.email}</span>}
-              {account.phone_number && <span>{account.phone_number}</span>}
+              {account.phone_number && <span>{displayPhoneNumber(account.phone_number)}</span>}
             </div>
           </div>
           <ProfileSummary account={account} />
@@ -76,15 +76,15 @@ export default function MobileSettings({
         </div>
         {offline && <p className="settings-profile-status" id="settings-offline-profile">Reconnect to edit your saved profile.</p>}
         {saved && <p className="settings-profile-status" role="status">Profile saved.</p>}
-        {editing && <ProfileEditDialog account={account} onSave={onSaveProfile}
+        {editing && <ProfileEditDialog account={account} onSave={saveProfile}
           onClose={(updated) => { setEditing(false); setSaved(updated) }} />}
       </section>
 
       {(deviceInfo?.fingerprint || deviceInfo?.locked) && (
         <section className="settings-group" aria-labelledby="settings-sign-in">
           <h2 id="settings-sign-in">Sign-in</h2>
-          <div className="settings-card">
-            <button type="button" className="settings-row settings-action" onClick={toggleFingerprint}
+          <div className="settings-card brand-card">
+            <button type="button" className="settings-row settings-action settings-fingerprint" onClick={toggleFingerprint}
               disabled={fingerprintBusy} aria-labelledby="settings-fingerprint-label" aria-describedby="settings-fingerprint-hint">
               <span className="settings-icon"><Fingerprint aria-hidden="true" /></span>
               <span className="settings-copy">
@@ -98,13 +98,15 @@ export default function MobileSettings({
               <ChevronRight className="settings-chevron" aria-hidden="true" />
             </button>
           </div>
-          {fingerprintError && <p className="settings-profile-status" role="alert">{fingerprintError}</p>}
+          {fingerprintError && <p className="settings-profile-status brand-notice" data-tone="alert" role="alert">
+            <PoultryLogoIcon size={30} mood="worried" />{fingerprintError}
+          </p>}
         </section>
       )}
 
       <section className="settings-group" aria-labelledby="settings-display">
         <h2 id="settings-display">Display</h2>
-        <div className="settings-card">
+        <div className="settings-card brand-card">
           <button type="button" className="settings-row settings-action" role="switch"
             aria-checked={dark} aria-labelledby="settings-dark-label" onClick={onToggleTheme}>
             <span className="settings-icon"><Moon aria-hidden="true" /></span>
@@ -113,7 +115,7 @@ export default function MobileSettings({
           </button>
           <fieldset className="settings-size">
             <legend><Type aria-hidden="true" /> Text size</legend>
-            <div className="settings-size-options">
+            <div className="settings-size-options brand-inset">
               {([false, true] as const).map((large) => (
                 <label key={String(large)}>
                   <input className="sr-only" type="radio" name="settings-text-size" checked={largeText === large}
@@ -128,7 +130,7 @@ export default function MobileSettings({
 
       <section className="settings-group" aria-labelledby="settings-monitoring">
         <h2 id="settings-monitoring">Monitoring</h2>
-        <div className="settings-card">
+        <div className="settings-card brand-card">
           <div className="settings-row">
             <span className="settings-icon">{offline ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}</span>
             <span className="settings-copy">
@@ -141,7 +143,7 @@ export default function MobileSettings({
 
       <section className="settings-group" aria-labelledby="settings-about">
         <h2 id="settings-about">About</h2>
-        <div className="settings-card">
+        <div className="settings-card brand-card">
           <button type="button" className="settings-row settings-action" onClick={onPrivacy}>
             <span className="settings-icon"><Shield aria-hidden="true" /></span>
             <strong className="settings-copy">Privacy policy</strong>
@@ -150,20 +152,20 @@ export default function MobileSettings({
         </div>
       </section>
 
-      <button type="button" className="settings-card settings-row settings-action settings-logout"
+      <button type="button" className="settings-card brand-card settings-row settings-action settings-logout"
         onClick={() => logoutDialog.current?.showModal()}>
         <span className="settings-icon"><LogOut aria-hidden="true" /></span>
         <strong className="settings-copy">Log out</strong>
       </button>
       <p className="settings-version">PoultryPoint v1.0</p>
 
-      <dialog ref={logoutDialog} className="settings-dialog" aria-labelledby="settings-logout-title"
+      <dialog ref={logoutDialog} className="settings-dialog brand-card" aria-labelledby="settings-logout-title"
         aria-describedby="settings-logout-description">
         <h2 id="settings-logout-title">Log out of PoultryPoint?</h2>
         <p id="settings-logout-description">You’ll need to log in again to open the dashboard.</p>
         <form method="dialog" className="settings-dialog-actions">
-          <button type="submit" autoFocus>Cancel</button>
-          <button type="button" className="settings-confirm" onClick={onLogout}>Log out</button>
+          <button type="submit" className="brand-secondary" autoFocus>Cancel</button>
+          <button type="button" className="settings-confirm" onClick={logout}>Log out</button>
         </form>
       </dialog>
     </div>

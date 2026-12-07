@@ -21,20 +21,40 @@
   font-weight: 600;
 }
 
-.profile-field input {
+.profile-input {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding-inline: .75rem;
+}
+
+.profile-input > svg,
+.profile-birthdate legend > svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  color: #39845d;
+}
+
+.profile-input > svg { color: var(--brand-input-icon); }
+
+:root[data-theme="dark"] .profile-birthdate legend > svg { color: var(--brand-input-icon); }
+
+.profile-input > input {
   width: 100%;
   min-width: 0;
-  min-height: 3rem;
-  padding: .45rem .7rem;
-  border: 1px solid var(--profile-border, var(--line));
-  border-radius: var(--profile-radius, .75rem);
-  background: var(--profile-field, var(--bg));
-  color: var(--profile-ink, var(--ink));
+  min-height: 3.15rem;
+  padding: .45rem 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
   font: inherit;
 }
 
-.profile-field input[aria-invalid="true"] {
+.profile-input:has(input[aria-invalid="true"]) {
   border-color: var(--profile-danger, var(--bad));
+  outline-color: var(--profile-danger, var(--bad));
 }
 
 .profile-field-error {
@@ -54,9 +74,7 @@
 .profile-dialog {
   --profile-danger: var(--bad);
   --profile-radius: 1rem;
-  --profile-edge: 1.35rem;
-  --profile-border: color-mix(in srgb, var(--ink) 40%, var(--s1, var(--surface)));
-  --profile-focus: #136b47;
+  --profile-edge: var(--brand-gutter);
   --profile-top-safe: env(safe-area-inset-top, 0px);
   --profile-bottom-safe: env(safe-area-inset-bottom, 0px);
   position: fixed;
@@ -67,14 +85,9 @@
   margin: auto;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--profile-radius);
-  background: var(--s1, var(--surface));
   color: var(--ink);
   box-shadow: 0 16px 48px rgb(0 0 0 / .28);
 }
-
-:root[data-theme="dark"] .profile-dialog { --profile-focus: #8ce6b4; }
 
 .profile-dialog[open] {
   display: flex;
@@ -82,19 +95,20 @@
 }
 
 .profile-dialog::backdrop {
-  background: rgb(0 0 0 / .55);
+  background: var(--brand-backdrop);
 }
 
 .profile-dialog-header {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
   padding: 1.1rem var(--profile-edge);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--ln);
 }
 
 .profile-dialog-header h2 {
   margin: 0;
-  font-size: 1.6rem;
-  line-height: 1.2;
 }
 
 .profile-dialog-header h2:focus {
@@ -128,7 +142,7 @@
 
 .profile-edit-section + .profile-edit-section {
   padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ln);
 }
 
 .profile-edit-section h3 {
@@ -143,25 +157,18 @@
   font-weight: 750;
 }
 
-.profile-dialog .profile-field input,
-.profile-dialog .profile-birthdate select {
+.profile-dialog .profile-date-part :is(input, select) {
   min-height: 3.5rem;
   width: 100%;
   min-width: 0;
   padding: .55rem .7rem;
-  border: 1px solid var(--profile-border);
-  border-radius: var(--profile-radius);
-  background: var(--s2, var(--bg));
-  color: var(--ink);
   font: inherit;
 }
 
-.profile-dialog :is(input, select, button):focus-visible {
-  outline: 3px solid var(--profile-focus);
-  outline-offset: 1px;
+.profile-date-part :is(input, select)[aria-invalid="true"] {
+  border-color: var(--profile-danger);
+  outline-color: var(--profile-danger);
 }
-
-.profile-dialog :is(input, select)[aria-invalid="true"] { border-color: var(--profile-danger); }
 
 .profile-birthdate {
   margin: 0;
@@ -170,6 +177,7 @@
 }
 
 .profile-birthdate legend { padding: 0; margin-bottom: .4rem; }
+.profile-birthdate legend > svg { display: inline-block; margin-right: .25rem; vertical-align: text-bottom; }
 
 .profile-date-parts {
   display: grid;
@@ -197,42 +205,22 @@
 .profile-dialog-footer {
   flex: none;
   padding: .8rem var(--profile-edge);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--ln);
   background: var(--s1, var(--surface));
 }
 
 .profile-dialog-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
-  gap: .65rem;
 }
 
 .profile-dialog-actions button {
   min-height: 3.5rem;
   min-width: 0;
   padding: .45rem .85rem;
-  border: 1px solid var(--profile-border);
-  border-radius: var(--profile-radius);
-  background: var(--s1, var(--surface));
-  color: var(--ink);
-  font: inherit;
-  font-weight: 750;
-}
-
-.profile-dialog-actions button[type="submit"] {
-  border-color: #146643;
-  background: #146643;
-  color: #fff;
-}
-
-.profile-dialog-actions button:disabled {
-  opacity: .72;
-  cursor: default;
 }
 
 @media (max-width: 559px) {
-  .profile-dialog {
-    --profile-edge: 1rem;
+  .profile-dialog.brand-card {
     width: 100%;
     max-width: none;
     height: calc(var(--profile-viewport-height, 100dvh) - var(--profile-top-safe) - var(--profile-bottom-safe));
@@ -243,7 +231,7 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 420px) {
   .profile-date-parts {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -272,3 +260,5 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+:root[data-theme="dark"] .profile-farm-name { color: var(--brand-text-light); }

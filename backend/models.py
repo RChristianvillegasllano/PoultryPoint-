@@ -1,12 +1,16 @@
 """Persistent application records."""
 
 from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
 
 from sqlalchemy import (
     BigInteger, CheckConstraint, Date, DateTime, Float, ForeignKey, Identity, Index, String, Text,
-    UniqueConstraint, func,
+    UniqueConstraint, Uuid, func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+AccountRole = Literal["user", "admin"]
 
 
 class Base(DeclarativeBase):
@@ -37,6 +41,7 @@ class User(Base):
         CheckConstraint(
             "email IS NOT NULL OR phone_number IS NOT NULL", name="ck_users_contact_required"
         ),
+        CheckConstraint("role IN ('user', 'admin')", name="ck_users_role"),
         UniqueConstraint("email", name="uq_users_email"),
         UniqueConstraint("phone_number", name="uq_users_phone_number"),
     )
@@ -49,12 +54,15 @@ class User(Base):
     email: Mapped[str | None] = mapped_column(String(254))
     phone_number: Mapped[str | None] = mapped_column(String(13))
     password_hash: Mapped[str] = mapped_column(Text)
+    role: Mapped[AccountRole] = mapped_column(String(16), server_default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AccountSession(Base):
     __tablename__ = "account_sessions"
+    __table_args__ = (UniqueConstraint("session_id", name="uq_account_sessions_session_id"),)
 
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[UUID | None] = mapped_column(Uuid)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

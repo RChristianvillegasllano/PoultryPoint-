@@ -9,9 +9,7 @@
   padding-bottom: .7rem;
 }
 
-.settings-header h1 {
-  font-size: 1.6rem;
-}
+.settings-title { display: flex; align-items: center; gap: .7rem; }
 
 :root[data-theme="dark"] .settings {
   --settings-danger: #ff9b8d;
@@ -24,18 +22,13 @@
 
 .settings-group h2 {
   margin: 0 0 0 .2rem;
-  font-size: .86rem;
+  font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: 0;
-  color: var(--mut);
+  color: var(--ink);
 }
 
-.settings-card {
-  background: var(--s1);
-  border: 1px solid var(--ln);
-  border-radius: 1rem;
-  min-width: 0;
-}
+.settings-card { min-width: 0; }
 
 .settings-row {
   display: flex;
@@ -67,9 +60,18 @@
   background: var(--s2);
 }
 
+.settings-card .settings-fingerprint { border-radius: inherit; }
+.settings-fingerprint .settings-icon {
+  background: color-mix(in srgb, var(--g) 14%, var(--s1));
+  color: var(--g);
+}
+.settings-fingerprint:focus-visible { outline-offset: -3px; }
+.settings-fingerprint:disabled { opacity: .7; cursor: default; }
+
 .settings-avatar {
   width: 2.65rem;
   height: 2.65rem;
+  flex: none;
 }
 
 .settings-icon svg,
@@ -175,8 +177,6 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .25rem;
   padding: .25rem;
-  border-radius: .7rem;
-  background: var(--s2);
 }
 
 .settings-size-options label {
@@ -201,7 +201,7 @@
 }
 
 .settings-size-options input:focus-visible + span {
-  outline: 2px solid var(--am);
+  outline: 2px solid var(--brand-focus);
   outline-offset: -2px;
 }
 
@@ -227,15 +227,10 @@
   max-height: calc(100dvh - 2rem);
   margin: auto;
   padding: 1.25rem;
-  border: 1px solid var(--ln);
-  border-radius: 1rem;
-  background: var(--s1);
   color: var(--ink);
 }
 
-.settings-dialog::backdrop {
-  background: rgb(0 0 0 / .55);
-}
+.settings-dialog::backdrop { background: var(--brand-backdrop); }
 
 .settings-dialog h2 {
   font-size: 1.17rem;

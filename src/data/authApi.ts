@@ -1,4 +1,6 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core'
+import { ApiError as AuthApiError, apiRequest as request } from './apiClient'
+
+export { ApiError as AuthApiError } from './apiClient'
 
 export type AccountContact = { email: string } | { phone_number: string }
 
@@ -21,68 +23,26 @@ export interface AccountProfileInput {
 }
 
 export interface AuthSession {
+  // This stays stable while the app renews its access token.
   token: string
   expires_at: string
   user: Account
 }
 
-export class AuthApiError extends Error {
-  readonly status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.status = status
-  }
+interface AccessCredentials {
+  access_token: string
+  expires_at: string
 }
 
-async function request<T>(
-  path: string,
-  { body, token, method = 'POST', timeout = 12000 }:
-    { body?: object; token?: string; method?: 'GET' | 'POST' | 'PUT'; timeout?: number },
-): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
-  if (body) headers['Content-Type'] = 'application/json'
-  if (token) headers.Authorization = 'Bearer ' + token
-
-  let status: number
-  let data: unknown
-  try {
-    if (Capacitor.isNativePlatform()) {
-      const api = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
-      const response = await CapacitorHttp.request({
-        url: api + path,
-        method,
-        headers,
-        data: body,
-        connectTimeout: Math.min(10000, timeout),
-        readTimeout: timeout,
-      })
-      status = response.status
-      data = response.data
-    } else {
-      const response = await fetch(path, {
-        method,
-        headers,
-        body: body && JSON.stringify(body),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(timeout),
-      })
-      status = response.status
-      data = status === 204 ? null : await response.json().catch(() => null)
-    }
-  } catch {
-    throw new AuthApiError(0, 'Could not reach PoultryPoint. Check your connection and try again.')
-  }
-
-  if (status < 200 || status >= 300 || (status !== 204 && (!data || typeof data !== 'object'))) {
-    const detail = data && typeof data === 'object' && 'detail' in data ? data.detail : undefined
-    const message = status === 422
-      ? 'Check your account details and try again.'
-      : typeof detail === 'string' ? detail : 'Account access is unavailable. Try again shortly.'
-    throw new AuthApiError(status, message)
-  }
-  return data as T
+interface LoginResponse extends AccessCredentials {
+  refresh_token: string
+  refresh_expires_at: string
+  user: Account
 }
+
+const refreshPrefix = 'pp_rt_'
+const accessByRefresh = new Map<string, AccessCredentials>()
+const pendingRefresh = new Map<string, Promise<AccessCredentials>>()
 
 export function registerAccount(contact: AccountContact, profile: AccountProfileInput, password: string) {
   return request<Account>('/api/auth/register', {
@@ -90,22 +50,64 @@ export function registerAccount(contact: AccountContact, profile: AccountProfile
   })
 }
 
-export function loginAccount(contact: AccountContact, password: string) {
-  return request<AuthSession>('/api/auth/login', { body: { ...contact, password } })
+export async function loginAccount(contact: AccountContact, password: string): Promise<AuthSession> {
+  const login = await request<LoginResponse | AuthSession>('/api/auth/login', { body: { ...contact, password } })
+  if ('token' in login) return login
+  accessByRefresh.set(login.refresh_token, { access_token: login.access_token, expires_at: login.expires_at })
+  return { token: login.refresh_token, expires_at: login.refresh_expires_at, user: login.user }
 }
 
-export function checkAccount(token: string, timeout?: number) {
-  return request<Account>('/api/auth/me', { method: 'GET', token, timeout })
+function accessFor(refresh: string, timeout?: number): Promise<AccessCredentials> {
+  const saved = accessByRefresh.get(refresh)
+  if (saved && Date.parse(saved.expires_at) > Date.now() + 30000) return Promise.resolve(saved)
+  const existing = pendingRefresh.get(refresh)
+  if (existing) return existing
+
+  const pending = request<AccessCredentials>('/api/auth/refresh', { body: { refresh_token: refresh }, timeout })
+    .then((fresh) => {
+      if (pendingRefresh.get(refresh) === pending) accessByRefresh.set(refresh, fresh)
+      return fresh
+    })
+    .finally(() => {
+      if (pendingRefresh.get(refresh) === pending) pendingRefresh.delete(refresh)
+    })
+  pendingRefresh.set(refresh, pending)
+  return pending
+}
+
+async function withAccess<T>(credential: string, action: (accessToken: string) => Promise<T>, timeout?: number) {
+  if (!credential.startsWith(refreshPrefix)) return action(credential)
+  const access = await accessFor(credential, timeout)
+  try {
+    return await action(access.access_token)
+  } catch (error) {
+    if (!(error instanceof AuthApiError) || error.status !== 401) throw error
+    if (accessByRefresh.get(credential) === access) accessByRefresh.delete(credential)
+    return action((await accessFor(credential, timeout)).access_token)
+  }
+}
+
+export function checkAccount(credential: string, timeout?: number) {
+  return withAccess(credential, (token) => request<Account>('/api/auth/me', { method: 'GET', token, timeout }), timeout)
 }
 
 export function accountServiceUnavailable(error: unknown) {
   return error instanceof AuthApiError && (error.status === 0 || error.status >= 500)
 }
 
-export function updateAccount(token: string, profile: AccountProfileInput) {
-  return request<Account>('/api/auth/me', { method: 'PUT', token, body: profile })
+export function updateAccount(credential: string, profile: AccountProfileInput) {
+  return withAccess(credential, (token) => request<Account>('/api/auth/me', { method: 'PUT', token, body: profile }))
 }
 
-export function logoutAccount(token: string) {
-  return request<null>('/api/auth/logout', { token })
+export function forgetAccountAccess(credential: string) {
+  accessByRefresh.delete(credential)
+  pendingRefresh.delete(credential)
+}
+
+export function logoutAccount(credential: string) {
+  forgetAccountAccess(credential)
+  const options = credential.startsWith(refreshPrefix)
+    ? { body: { refresh_token: credential } }
+    : { token: credential }
+  return request<null>('/api/auth/logout', options)
 }

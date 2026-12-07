@@ -50,7 +50,7 @@ export default function AuthBarnRoof() {
         <circle className="auth-star" cx="276" cy="71" r="1.3" fill="#FFF3DC" opacity=".85" />
         <circle className="auth-star" cx="381" cy="65" r="1.3" fill="#FFF3DC" opacity=".85" />
         <circle className="auth-star" cx="319" cy="17" r="0.8" fill="#FFF3DC" opacity=".85" />
-        <path d="M50 38a15 15 0 1 0 16 21a12 12 0 1 1-16-21z" fill="#FFF3DC" />
+        <path d="M50 38a15 15 0 1 0 16 21a12 12 0 1 1-16-21z" transform="translate(237 12)" fill="#FFF3DC" />
       </g>
       <g className="auth-day">
         <circle cx="54" cy="52" r="20" fill="#FFB82E" opacity=".95" />

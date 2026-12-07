@@ -2,6 +2,7 @@ node_modules
 android
 backend
 dist
+dist-android
 .git
 .gemini
 **/*.apk

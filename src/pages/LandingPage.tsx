@@ -4,7 +4,7 @@ import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import './landing.css'
 
-const apkDownloadUrl = import.meta.env.VITE_APK_DOWNLOAD_URL ?? '/PoultryPoint.apk'
+const apkDownloadUrl = import.meta.env.VITE_APK_DOWNLOAD_URL ?? import.meta.env.LOCAL_APK_DOWNLOAD_URL
 
 interface HouseData {
   sc: number
@@ -19,7 +19,6 @@ interface HouseData {
   f1s: string
   f2t: string
   f2s: string
-  amp: number
 }
 
 const HOUSE_DATA: Record<string, HouseData> = {
@@ -36,7 +35,6 @@ const HOUSE_DATA: Record<string, HouseData> = {
     f1s: 'Comfortable',
     f2t: 'No alerts',
     f2s: 'Flock is calm',
-    amp: 0.42,
   },
   b: {
     sc: 65,
@@ -51,7 +49,6 @@ const HOUSE_DATA: Record<string, HouseData> = {
     f1s: 'Too warm',
     f2t: 'Alert: too warm',
     f2s: 'Turn on the fans',
-    amp: 0.8,
   },
 }
 
@@ -66,6 +63,72 @@ const ZONES_DEF = [
   { name: 'Walkways', pct: 56 },
 ]
 
+const WAVE_BARS = 52
+const WAVE_BAR_SPACING = 400 / WAVE_BARS
+
+function AcousticWaveform() {
+  const chart = useRef<SVGSVGElement>(null)
+  const visible = useRef(false)
+  const timer = useRef<number | undefined>(undefined)
+  const [heights, setHeights] = useState(() => Array.from({ length: WAVE_BARS }, () => 24))
+
+  useEffect(() => {
+    if (!chart.current) return
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    function tick() {
+      const time = Date.now() / 450
+      setHeights(Array.from({ length: WAVE_BARS }, (_, i) => {
+        const peak = Math.sin(i / 9 + time / 2) > 0.85 ? 20 : 0
+        const height = (Math.random() * 0.55 + 0.15) * 70 + Math.sin(i / 4 + time) * 10 + peak
+        return Math.round(6 + Math.min(66, height))
+      }))
+    }
+
+    function updateAnimation() {
+      if (visible.current && !document.hidden && !reducedMotion.matches) {
+        timer.current ??= window.setInterval(tick, 150)
+      } else {
+        window.clearInterval(timer.current)
+        timer.current = undefined
+      }
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible.current = entry.isIntersecting
+      updateAnimation()
+    })
+    observer.observe(chart.current)
+    document.addEventListener('visibilitychange', updateAnimation)
+    reducedMotion.addEventListener('change', updateAnimation)
+
+    return () => {
+      observer.disconnect()
+      window.clearInterval(timer.current)
+      timer.current = undefined
+      visible.current = false
+      document.removeEventListener('visibilitychange', updateAnimation)
+      reducedMotion.removeEventListener('change', updateAnimation)
+    }
+  }, [])
+
+  return (
+    <svg ref={chart} className="lp-wave-chart" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
+      {heights.map((height, i) => (
+        <rect
+          key={i}
+          x={i * WAVE_BAR_SPACING + 1}
+          width={WAVE_BAR_SPACING * 0.6}
+          rx={WAVE_BAR_SPACING * 0.3}
+          height={height}
+          y={(80 - height) / 2}
+          fill="var(--g-lp)"
+        />
+      ))}
+    </svg>
+  )
+}
+
 export default function LandingPage() {
   const { isDarkMode, toggleTheme } = useTheme()
   const [curHouse] = useState<'a' | 'b'>('a')
@@ -75,11 +138,6 @@ export default function LandingPage() {
   const [phoneTilt, setPhoneTilt] = useState<{ rx: number; ry: number }>({ rx: 4, ry: -10 })
 
   const house = HOUSE_DATA[curHouse]
-
-  // Waveform bars
-  const [bentoWaveHeights, setBentoWaveHeights] = useState<number[]>(() =>
-    Array.from({ length: 52 }, () => 24)
-  )
 
   // Animated comfort score count
   const scoreRef = useRef(displayScore)
@@ -112,27 +170,6 @@ export default function LandingPage() {
       }
     }
   }, [house.sc])
-
-  // Waveform tick
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const t = Date.now() / 450
-
-      setBentoWaveHeights(
-        Array.from({ length: 52 }, (_, i) => {
-          const h = 6 + Math.min(
-            66,
-            (Math.random() * 0.55 + 0.15) * 70 +
-            Math.sin(i / 4 + t) * 10 +
-            (Math.sin(i / 9 + t / 2) > 0.85 ? 20 : 0)
-          )
-          return Math.round(h)
-        })
-      )
-    }, 150)
-
-    return () => clearInterval(interval)
-  }, [house.amp])
 
   // Phone 3D tilt tracking
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -498,19 +535,7 @@ export default function LandingPage() {
                 <h3>Acoustic Monitoring</h3>
                 <p>Catches sudden noise bursts, coughing and distress calls before they turn into bigger problems.</p>
                 <div className="lp-vis">
-                  <svg className="lp-wave-chart" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
-                    {bentoWaveHeights.map((h, i) => (
-                      <rect
-                        key={i}
-                        x={i * (400 / 52) + 1}
-                        width={(400 / 52) * 0.6}
-                        rx={(400 / 52) * 0.3}
-                        height={h}
-                        y={(80 - h) / 2}
-                        fill="var(--g-lp)"
-                      />
-                    ))}
-                  </svg>
+                  <AcousticWaveform />
                   <div className="lp-tag-row">
                     <span>Noise bursts</span>
                     <span>Coughing</span>

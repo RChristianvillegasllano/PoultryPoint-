@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { ArrowLeft, CalendarDays } from 'lucide-react'
 import type { Account, AccountProfileInput } from '../../data/authApi'
 import { profileFieldErrors } from '../../data/accountProfile'
 import { ProfileField } from './ProfileFields'
+import { PoultryLogoIcon } from './PoultryLogo'
 
 const prefix = 'edit-profile'
 const birthdateId = `${prefix}-birthdate`
@@ -138,11 +140,13 @@ export default function ProfileEditDialog({
   }
 
   return (
-    <dialog ref={dialog} className="profile-dialog" aria-labelledby="edit-profile-title"
+    <dialog ref={dialog} className="profile-dialog brand-card" aria-labelledby="edit-profile-title"
       onCancel={(event) => { if (saving.current) event.preventDefault() }}
       onClose={() => onClose(dialog.current?.returnValue === 'saved')}>
       <header className="profile-dialog-header">
-        <h2 id="edit-profile-title" ref={heading} tabIndex={-1} autoFocus>Edit profile</h2>
+        <button type="button" className="profile-back brand-back" aria-label="Back to settings" disabled={busy}
+          onClick={() => dialog.current?.close()}><ArrowLeft aria-hidden="true" /></button>
+        <h2 className="brand-page-title" id="edit-profile-title" ref={heading} tabIndex={-1} autoFocus>Edit profile</h2>
       </header>
       <form className="profile-dialog-form" onSubmit={submit} noValidate>
         <div className="profile-dialog-body">
@@ -150,11 +154,11 @@ export default function ProfileEditDialog({
             <h3 id="edit-personal-title">Personal details</h3>
             <ProfileField name="full_name" {...fieldProps} />
             <fieldset className="profile-field profile-birthdate">
-              <legend>Birthdate</legend>
+              <legend><CalendarDays aria-hidden="true" /> Birthdate</legend>
               <div className="profile-date-parts">
                 <div className="profile-date-part">
                   <label htmlFor={`${birthdateId}-month`}>Month</label>
-                  <select id={`${birthdateId}-month`} autoComplete="bday-month" value={birth.month} {...birthdateInput}
+                  <select className="brand-input" id={`${birthdateId}-month`} autoComplete="bday-month" value={birth.month} {...birthdateInput}
                     onChange={(event) => updateBirth('month', event.target.value)}>
                     <option value="">Choose month</option>
                     {monthNames.map((month, index) => (
@@ -164,13 +168,13 @@ export default function ProfileEditDialog({
                 </div>
                 <div className="profile-date-part">
                   <label htmlFor={`${birthdateId}-day`}>Day</label>
-                  <input id={`${birthdateId}-day`} inputMode="numeric" autoComplete="bday-day" maxLength={2}
+                  <input className="brand-input" id={`${birthdateId}-day`} inputMode="numeric" autoComplete="bday-day" maxLength={2}
                     value={birth.day} {...birthdateInput}
                     onChange={(event) => updateBirth('day', event.target.value)} />
                 </div>
                 <div className="profile-date-part">
                   <label htmlFor={`${birthdateId}-year`}>Year</label>
-                  <input id={`${birthdateId}-year`} inputMode="numeric" autoComplete="bday-year" maxLength={4}
+                  <input className="brand-input" id={`${birthdateId}-year`} inputMode="numeric" autoComplete="bday-year" maxLength={4}
                     placeholder="e.g. 1955" value={birth.year} {...birthdateInput}
                     onChange={(event) => updateBirth('year', event.target.value)} />
                 </div>
@@ -185,10 +189,11 @@ export default function ProfileEditDialog({
           </section>
         </div>
         <div className="profile-dialog-footer">
-          {requestError && <p className="profile-field-error profile-save-error" role="alert">{requestError}</p>}
+          {requestError && <p className="profile-field-error profile-save-error brand-notice" data-tone="alert" role="alert">
+            <PoultryLogoIcon size={30} mood="worried" />{requestError}
+          </p>}
           <div className="profile-dialog-actions">
-            <button type="button" disabled={busy} onClick={() => dialog.current?.close()}>Cancel</button>
-            <button type="submit" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
+            <button type="submit" className="brand-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
           </div>
         </div>
       </form>

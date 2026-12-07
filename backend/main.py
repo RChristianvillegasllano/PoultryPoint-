@@ -10,12 +10,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.accounts import router as accounts_router
+from backend.admin import router as admin_router
 from backend.database import get_database_engine
 from backend.variables import DEMO_READING, HistoricalReading
 from backend.web import WebAppFiles
 
 app = FastAPI(title="PoultryPoint API")
 app.include_router(accounts_router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(RequestValidationError)

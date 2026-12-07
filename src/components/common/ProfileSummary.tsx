@@ -11,7 +11,7 @@ export default function ProfileSummary({ account }: { account: Account }) {
         <div><dt>Birthdate</dt><dd>{birthdateFormat.format(new Date(account.birthdate + 'T00:00:00Z'))}</dd></div>
       )}
       {account.location && <div><dt>Location</dt><dd>{account.location}</dd></div>}
-      {account.farm_name && <div><dt>Farm name</dt><dd>{account.farm_name}</dd></div>}
+      {account.farm_name && <div><dt>Farm name</dt><dd className="profile-farm-name">{account.farm_name}</dd></div>}
     </dl>
   )
 }

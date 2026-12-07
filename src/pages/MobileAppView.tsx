@@ -1,7 +1,10 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import type { CSSProperties } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Capacitor } from '@capacitor/core'
-import type { Account, AccountProfileInput, AuthSession } from '../data/authApi'
+import type { Account } from '../data/authApi'
+import { useAuth } from '../context/useAuth'
 import { initialHouseControls } from '../data/houseResponse'
 import type { HouseControl, HouseControls, HouseMetric as MetricKey, HouseResponseAlert } from '../data/houseResponse'
 import { useTheme } from '../context/useTheme'
@@ -9,11 +12,13 @@ import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLo
 import AuthPage from './AuthPage'
 import HouseResponse, { HouseAlertReadings } from './HouseResponse'
 import MobileSettings from './MobileSettings'
-import { PrivacySheet } from './PrivacyPolicy'
+import { PrivacySheet } from './PrivacyContent'
 import './mobile.css'
 
 type HouseKey = 'h1' | 'h2' | 'h3'
 type ScreenTab = 'home' | 'house' | 'live' | 'trends' | 'settings' | 'response'
+
+const NAV_POSITION = { home: 0, house: 1, live: 2, settings: 3 } as const
 
 type BirdAction = 'eating' | 'drinking' | 'resting' | 'moving' | 'panting'
 
@@ -113,7 +118,7 @@ const M: Record<MetricKey, MetricSpec> = {
     b: 33,
     tk: [24, 28, 32],
     thr: null,
-    tc: 'var(--am)',
+    tc: 'var(--temperature)',
     ok: 'Just right',
     low: 'Too cool',
     high: 'Too hot',
@@ -243,18 +248,23 @@ const u = (k: MetricKey) => (M[k].unit === '/100' ? '' : M[k].unit)
 const val = (h: HouseKey, k: MetricKey) => fmt(cur(h, k)) + u(k)
 const hour = (i: number) => (i === 0 ? '12 AM' : i < 12 ? `${i} AM` : i === 12 ? '12 PM' : `${i - 12} PM`)
 
-function houseStatus(h: HouseKey): { label: string; isBad: boolean; pillText: string } {
-  const bad = bk(h)
-  if (bad.length > 0) {
-    const reason = st(h, bad[0]) || 'Needs attention'
-    return { label: 'Needs attention', isBad: true, pillText: reason }
-  }
-  return { label: 'Optimal', isBad: false, pillText: 'All in range' }
+function HousePicker({ house, onSelect }: { house: HouseKey; onSelect: (house: HouseKey) => void }) {
+  return (
+    <div className="hch" role="group" aria-label="Choose house">
+      {(Object.keys(H) as HouseKey[]).map((key) => (
+        <button key={key} type="button" className={bk(key).length ? 'bad' : ''}
+          aria-pressed={key === house} onClick={() => onSelect(key)}>
+          <i />
+          {H[key].name}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 function ChickSvg({ bad }: { bad: boolean }) {
   return (
-    <svg className="chick" viewBox="0 0 200 200" aria-hidden="true">
+    <svg className="home-chick" data-alert={bad} viewBox="0 0 200 200" aria-hidden="true">
       <ellipse cx="102" cy="190" rx="50" ry="7" fill="#000" opacity="0.18" />
       <path
         d="M50 122c0-38 22-66 52-66s52 28 52 66c0 32-22 54-52 54s-52-22-52-54z"
@@ -328,28 +338,38 @@ function MetricIcon({ k }: { k: MetricKey }) {
   )
 }
 
-export default function MobileAppView({
-  account, offline, onAuthSuccess, onSaveProfile, onSetFingerprint, onLogout,
-}: {
-  account: Account | null
-  offline: boolean
-  onAuthSuccess: (session: AuthSession, offline?: boolean) => void
-  onSaveProfile: (details: AccountProfileInput) => Promise<void>
-  onSetFingerprint: (enabled: boolean) => Promise<void>
-  onLogout: () => void
-}) {
-  const [showSplash, setShowSplash] = useState(true)
+function StartupSkeleton() {
+  return (
+    <main className="startup-skeleton" aria-busy="true" aria-label="Loading PoultryPoint">
+      <div className="startup-skeleton-header" aria-hidden="true">
+        <span className="startup-skeleton-logo" />
+        <div>
+          <span className="startup-skeleton-title" />
+          <span className="startup-skeleton-subtitle" />
+        </div>
+      </div>
+      <div className="startup-skeleton-hero" aria-hidden="true" />
+      <div className="startup-skeleton-cards" aria-hidden="true">
+        <span />
+        <span />
+      </div>
+    </main>
+  )
+}
+
+export default function MobileAppView() {
+  const { account, restoring } = useAuth()
+  const [showSplash, setShowSplash] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const { isDarkMode, toggleTheme } = useTheme()
   const [isBigText, setIsBigText] = useState(() => localStorage.getItem('poultrypoint_text_size') === 'large')
   const isAuthenticated = account !== null
 
-  // Splash screen transition timer when app opens
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setShowSplash(false)
-    }, 1800)
+    if (!showSplash) return
+    // Keep the app available if the WebView skips the CSS animation.
+    const timer = window.setTimeout(() => setShowSplash(false), 1300)
     return () => clearTimeout(timer)
-  }, [])
+  }, [showSplash])
 
   // Configure native Android status bar edge-to-edge
   useEffect(() => {
@@ -374,57 +394,56 @@ export default function MobileAppView({
   return (
     <>
       {showSplash && (
-        <div className="app-splash-screen" role="dialog" aria-modal="true" aria-label="PoultryPoint starting">
+        <div
+          className="app-splash-screen"
+          role="status"
+          aria-label="PoultryPoint starting"
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) setShowSplash(false)
+          }}
+        >
           <div className="app-splash-content">
-            <div className="app-splash-logo-wrap">
-              <PoultryLogoIcon size={120} animated={true} />
+            <div className="app-splash-logo-wrap" aria-hidden="true">
+              <span className="app-splash-orbit" />
+              <span className="app-splash-orbit app-splash-orbit-outer" />
+              <PoultryLogoIcon size={104} />
             </div>
             <div className="app-splash-brand">
               <PoultryWordmark themeMode="dark" className="app-splash-wordmark" />
             </div>
             <p className="app-splash-tagline">Flock health &amp; comfort monitoring</p>
-            <div className="app-splash-loader">
-              <span className="app-splash-dot" />
-              <span className="app-splash-dot" />
-              <span className="app-splash-dot" />
-            </div>
           </div>
         </div>
       )}
-      {account ? (
-        <MobileDashboard
-          account={account}
-          offline={offline}
-          showAlerts={!showSplash}
-          onSaveProfile={onSaveProfile}
-          onSetFingerprint={onSetFingerprint}
-          onLogout={onLogout}
-          isDarkMode={isDarkMode}
-          isBigText={isBigText}
-          toggleTheme={toggleTheme}
-          toggleBigText={setIsBigText}
-        />
-      ) : (
-        <AuthPage offline={offline} onAuthSuccess={onAuthSuccess} />
-      )}
+      <div inert={showSplash}>
+        {restoring ? !showSplash && <StartupSkeleton /> : account ? (
+          <MobileDashboard
+            account={account}
+            showAlerts={!showSplash}
+            isDarkMode={isDarkMode}
+            isBigText={isBigText}
+            toggleTheme={toggleTheme}
+            toggleBigText={setIsBigText}
+          />
+        ) : (
+          <AuthPage />
+        )}
+      </div>
     </>
   )
 }
 
 function MobileDashboard({
-  account, offline, showAlerts, onSaveProfile, onSetFingerprint, onLogout, isDarkMode, isBigText, toggleTheme, toggleBigText,
+  account, showAlerts, isDarkMode, isBigText, toggleTheme, toggleBigText,
 }: {
   account: Account
-  offline: boolean
   showAlerts: boolean
-  onSaveProfile: (details: AccountProfileInput) => Promise<void>
-  onSetFingerprint: (enabled: boolean) => Promise<void>
-  onLogout: () => void
   isDarkMode: boolean
   isBigText: boolean
   toggleTheme: () => void
   toggleBigText: (enabled: boolean) => void
 }) {
+  const { offline } = useAuth()
   const [showPrivacy, setShowPrivacy] = useState(false)
   const [tab, setTab] = useState<ScreenTab>('home')
   const [responseBackTab, setResponseBackTab] = useState<Exclude<ScreenTab, 'response'>>('house')
@@ -506,6 +525,8 @@ function MobileDashboard({
   }
 
   const hd = getHeaderInfo()
+  const navTab = tab === 'response' ? responseBackTab : tab
+  const navPosition = navTab === 'trends' ? NAV_POSITION.house : NAV_POSITION[navTab]
 
   // House Status calculations
   const badHouses = (Object.keys(H) as HouseKey[]).filter(
@@ -515,10 +536,9 @@ function MobileDashboard({
   const showHouseWarning = showAlerts && !showPrivacy && tab !== 'response' && pendingAlertHouses.length > 0
   const responseAlerts = responseAlertsFor(house)
   const hasEquipmentActions = canUseHouseControls(responseAlerts)
-  const isHouseBad = bk(house).length > 0
-  const hData = H[house]
-  const hStat = houseStatus(house)
   const badMetrics = bk(house)
+  const isHouseBad = badMetrics.length > 0
+  const hData = H[house]
 
   useEffect(() => {
     const dialog = alertDialog.current
@@ -554,6 +574,7 @@ function MobileDashboard({
           : `M${xPos(0)} ${yPos(v).toFixed(1)}`
       )
       .join('')
+  const chartPath = smoothPath(sData)
 
   const activeIdx = hoverIndex !== null ? hoverIndex : n
   const activePx = xPos(activeIdx)
@@ -575,31 +596,30 @@ function MobileDashboard({
   )
 
   return (
-    <div className="app" data-s={isHouseBad ? 'bad' : 'ok'}>
+    <div className="app" data-s={isHouseBad ? 'bad' : 'ok'} data-screen={tab}>
       {showPrivacy && <PrivacySheet onClose={() => setShowPrivacy(false)} />}
       {showHouseWarning && (
-        <dialog ref={alertDialog} className="house-warning" aria-labelledby="house-alert-title"
+        <dialog ref={alertDialog} className="house-warning brand-card" aria-labelledby="house-alert-title"
           onClose={() => dismissAlerts(pendingAlertHouses)}>
-          <h2 id="house-alert-title">House alerts</h2>
+          <header className="house-warning-header"><PoultryLogoIcon size={56} mood="worried" /><h2 id="house-alert-title">House alerts</h2></header>
           <div className="house-warning-groups">
             {pendingAlertHouses.map((target) => {
               const alerts = responseAlertsFor(target)
-              const hasControls = canUseHouseControls(alerts)
               return (
-                <section key={target} className="house-warning-group" aria-labelledby={`house-alert-${target}`}>
+                <section key={target} className="house-warning-group brand-inset" aria-labelledby={`house-alert-${target}`}>
                   <h3 id={`house-alert-${target}`}>{H[target].name}</h3>
                   <HouseAlertReadings alerts={alerts} />
-                  <button type="button" className="house-warning-open"
-                    aria-label={hasControls ? `Open ${H[target].name} controls` : `View ${H[target].name} alerts`}
+                  <button type="button" className="house-warning-open brand-primary"
+                    aria-label={`See house details for ${H[target].name}`}
                     onClick={() => openHouseActions(target, pendingAlertHouses)}>
-                    {hasControls ? 'Open house controls' : 'View alert details'}
+                    See house details <ArrowRight aria-hidden="true" />
                   </button>
                 </section>
               )
             })}
           </div>
           <form method="dialog">
-            <button type="submit" className="house-warning-dismiss">Dismiss all</button>
+            <button type="submit" className="house-warning-dismiss brand-secondary">Dismiss all</button>
           </form>
         </dialog>
       )}
@@ -615,8 +635,15 @@ function MobileDashboard({
       <div className="scroll" ref={scrollRef}>
         {/* Header (clean title and subtitle, logo removed to give way for camera notch) */}
         <div className={tab === 'settings' ? 'hd settings-header' : 'hd'}>
-          <div>
-            <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{hd.title}</h1>
+          <div className={tab === 'settings' ? 'settings-title' : undefined}>
+            {tab === 'settings' ? (
+              <>
+                <button type="button" className="brand-back" aria-label="Back to Home" onClick={() => setTab('home')}>
+                  <ArrowLeft aria-hidden="true" />
+                </button>
+                <h1 className="brand-page-title">{hd.title}</h1>
+              </>
+            ) : <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{hd.title}</h1>}
             {hd.sub && <small>{hd.sub}</small>}
           </div>
           {tab !== 'settings' && <button
@@ -651,20 +678,7 @@ function MobileDashboard({
         <section className={`screen ${tab === 'home' ? 'on' : ''}`}>
           <div className="glass hero">
             {/* House Picker Pills */}
-            <div className="hch" role="group" aria-label="Choose house">
-              {(Object.keys(H) as HouseKey[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={bk(k).length ? 'bad' : ''}
-                  aria-pressed={k === house}
-                  onClick={() => changeHouse(k)}
-                >
-                  <i />
-                  {H[k].name}
-                </button>
-              ))}
-            </div>
+            <HousePicker house={house} onSelect={changeHouse} />
 
             {/* Mascot & Status Hero Content (transitions smoothly when switching houses) */}
             <div key={house} className={`house-switch-wrap dir-${houseDir}`}>
@@ -679,37 +693,23 @@ function MobileDashboard({
                   : `Cluck cluck! All is well in ${hData.name}.`}
               </div>
 
-              {/* Score Ring with Chick Mascot */}
-              <div className="rw">
-                <svg className="score-ring" viewBox="0 0 220 220" aria-hidden="true">
+              <div className="home-comfort" data-alert={isHouseBad}>
+                <svg className="home-comfort-ring" viewBox="0 0 220 220" aria-hidden="true">
                   <circle cx="110" cy="110" r="100" stroke="var(--ln)" />
-                  <circle
-                    id="arc"
-                    cx="110"
-                    cy="110"
-                    r="100"
-                    stroke={isHouseBad ? 'var(--bad)' : 'var(--g)'}
-                    strokeDasharray="628.3"
-                    strokeDashoffset={isHouseBad ? 220 : 0}
-                  />
+                  <circle cx="110" cy="110" r="100" stroke="var(--home-status-color)"
+                    pathLength="100" strokeDasharray="100" strokeDashoffset={isHouseBad ? 35 : 0} />
                 </svg>
-                <div className="mw">
-                  <ChickSvg bad={isHouseBad} />
+                <div className="home-mascot"><ChickSvg bad={isHouseBad} /></div>
+                <div className="home-status">{isHouseBad ? 'Needs attention' : 'Optimal'}</div>
+                <div className="home-reading home-reading-temp">
+                  <span className="sr-only">Temperature</span>
+                  <b>{val(house, 'temp')}</b>
+                  <span>{st(house, 'temp') || M.temp.ok}</span>
                 </div>
-                <div className={`sp ${isHouseBad ? 'bad' : 'ok'}`}>
-                  <b>{hStat.label}</b>
-                </div>
-                <div className="fc f1">
-                  <div>
-                    <b>{val(house, 'temp')}</b>
-                    <span>{st(house, 'temp') || M.temp.ok}</span>
-                  </div>
-                </div>
-                <div className="fc f2">
-                  <div>
-                    <b>{val(house, 'hum')}</b>
-                    <span>{st(house, 'hum') || M.hum.ok}</span>
-                  </div>
+                <div className="home-reading home-reading-humidity">
+                  <span className="sr-only">Humidity</span>
+                  <b>{val(house, 'hum')}</b>
+                  <span>{st(house, 'hum') || M.hum.ok}</span>
                 </div>
               </div>
 
@@ -727,7 +727,7 @@ function MobileDashboard({
               </p>
               <button
                 type="button"
-                className={`cta ${isHouseBad ? (checked[house] ? 'done' : 'bad') : ''}`}
+                className="cta"
                 onClick={() => {
                   if (isHouseBad) {
                     openHouseActions(house)
@@ -736,7 +736,7 @@ function MobileDashboard({
                   }
                 }}
               >
-                {hasEquipmentActions ? 'Open house controls' : isHouseBad ? 'View house alerts' : 'See house details'}
+                See house details
               </button>
             </div>
           </div>
@@ -815,19 +815,8 @@ function MobileDashboard({
         {/* ==============================================================
             HOUSE (INSIDE) SCREEN
            ============================================================== */}
-        <section className={`screen ${tab === 'house' ? 'on' : ''}`}>
-          <div className="app-seg" role="group" aria-label="Choose house">
-            {(Object.keys(H) as HouseKey[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={k === house}
-                onClick={() => changeHouse(k)}
-              >
-                {H[k].name}
-              </button>
-            ))}
-          </div>
+        <section className={`screen screen-house ${tab === 'house' ? 'on' : ''}`}>
+          <HousePicker house={house} onSelect={changeHouse} />
 
           <div key={`inside-${house}`} className={`house-switch-wrap dir-${houseDir}`}>
             {/* 24-Hour Trends Interactive Chart Section */}
@@ -837,12 +826,12 @@ function MobileDashboard({
             </div>
 
             {/* Metric Selector Pills for Trends */}
-            <div className="metrics-grid-2x2" role="group" aria-label="Choose a reading" style={{ marginBottom: '12px' }}>
+            <div className="reading-picker" role="group" aria-label="Choose a reading">
               {(Object.keys(M) as MetricKey[]).map((k) => (
                 <button
                   key={k}
                   type="button"
-                  className="pn"
+                  className="pn brand-inset"
                   aria-pressed={k === metric}
                   onClick={() => setMetric(k)}
                 >
@@ -995,13 +984,17 @@ function MobileDashboard({
 
                 {/* Gradient Area Fill */}
                 <path
-                  d={`${smoothPath(sData)}L${xPos(n)} ${T + ih}L${xPos(0)} ${T + ih}Z`}
+                  key={`fill-${metric}`}
+                  className="chart-fill-reveal"
+                  d={`${chartPath}L${xPos(n)} ${T + ih}L${xPos(0)} ${T + ih}Z`}
                   fill="url(#fg)"
                 />
 
                 {/* Line Glow & Line */}
                 <path
-                  d={smoothPath(sData)}
+                  key={`glow-${metric}`}
+                  className="chart-fill-reveal"
+                  d={chartPath}
                   fill="none"
                   stroke={col}
                   strokeWidth="6"
@@ -1009,7 +1002,10 @@ function MobileDashboard({
                   filter="url(#gl)"
                 />
                 <path
-                  d={smoothPath(sData)}
+                  key={`trace-${metric}`}
+                  className="chart-trace"
+                  d={chartPath}
+                  pathLength="1"
                   fill="none"
                   stroke={col}
                   strokeWidth="3.5"
@@ -1087,14 +1083,14 @@ function MobileDashboard({
               <div className="inside-alert-banner">
                 <div className="inside-alert-text">
                   <b>{responseAlerts.length} active {responseAlerts.length === 1 ? 'alert' : 'alerts'}</b>
-                  <span>{checked[house] ? 'Alert reviewed' : 'Immediate action recommended'}</span>
+                  <span>{checked[house] ? 'Alert reviewed' : 'Check the readings for next steps.'}</span>
                 </div>
                 <button
                   type="button"
-                  className="inside-alert-btn"
+                  className="inside-alert-btn brand-primary"
                   onClick={() => openHouseActions(house)}
                 >
-                  {hasEquipmentActions ? 'House controls' : 'View alerts'}
+                  See house details <ArrowRight aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1104,124 +1100,114 @@ function MobileDashboard({
         {/* ==============================================================
             LIVE SCREEN (18 Chicken Cages & Audio Stream)
            ============================================================== */}
-        <section className={`screen ${tab === 'live' ? 'on' : ''}`}>
+        <section className={`screen screen-live ${tab === 'live' ? 'on' : ''}`}>
           {/* House Selector */}
-          <div className="hch" role="group" aria-label="Choose house" style={{ margin: '10px 0 14px' }}>
-            {(Object.keys(H) as HouseKey[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={bk(k).length ? 'bad' : ''}
-                aria-pressed={k === house}
-                onClick={() => changeHouse(k)}
-              >
-                <i />
-                {H[k].name}
-              </button>
-            ))}
-          </div>
+          <HousePicker house={house} onSelect={changeHouse} />
 
           <div key={`live-${house}`} className={`house-switch-wrap dir-${houseDir}`}>
             {/* Live Camera / Cage Grid Viewport */}
-            <div className="live-viewport-card">
-              <div className="live-viewport-badge">
-                {!offline && <span className="live-rec-dot" />}
-                <span>{offline ? 'SAMPLE' : 'LIVE'}</span>
-              </div>
-              <button
-                type="button"
-                className="live-pause-btn"
-                aria-label={`${isLivePaused ? 'Play' : 'Pause'} ${offline ? 'preview' : 'stream'}`}
-                onClick={() => setIsLivePaused(!isLivePaused)}
-              >
-                {isLivePaused ? '▶' : '❚❚'}
-              </button>
+            <div className="live-viewport-card brand-card" data-paused={isLivePaused}>
+              <div className="live-preview">
+                <div className="live-viewport-badge">
+                  {isLivePaused ? <PoultryLogoIcon size={20} mood="sleeping" /> : !offline && <span className="live-rec-dot" />}
+                  <span>{isLivePaused ? 'Paused' : offline ? 'SAMPLE' : 'LIVE'}</span>
+                </div>
+                <button
+                  type="button"
+                  className="live-pause-btn"
+                  aria-label={`${isLivePaused ? 'Play' : 'Pause'} ${offline ? 'preview' : 'stream'}`}
+                  onClick={() => setIsLivePaused(!isLivePaused)}
+                >
+                  {isLivePaused ? '▶' : '❚❚'}
+                </button>
 
-              {/* 18 Cages Grid: 6 across, 3 rows */}
-              <div className="cages-grid">
-                {cages.map((cage) => {
-                  const isSelected = selectedCage === cage.id
-                  const act = cage.action
-                  return (
-                    <button
-                      key={cage.id}
-                      type="button"
-                      className={`cage-cell act-${act} ${isSelected ? 'selected' : ''}`}
-                      onClick={() => setSelectedCage(isSelected ? null : cage.id)}
-                      title={`Cage ${cage.id}: ${act}`}
-                    >
-                      <div className="cage-bars" />
-                      <div className="cage-feed-tray" />
-                      <div className="cage-water-nipple" />
-                      <div className={`cage-chicken ${act}`}>
-                        <div className="cage-bird-body">
-                          <span className="cage-bird-comb" />
-                          <span className="cage-bird-eye" />
-                          <span className="cage-bird-beak" />
-                          {act === 'panting' && <span className="cage-bird-sweat" />}
+                {/* 18 Cages Grid: 6 across, 3 rows */}
+                <div className="cages-grid">
+                  {cages.map((cage) => {
+                    const isSelected = selectedCage === cage.id
+                    const act = cage.action
+                    return (
+                      <button
+                        key={cage.id}
+                        type="button"
+                        className={`cage-cell act-${act} ${isSelected ? 'selected' : ''}`}
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedCage(isSelected ? null : cage.id)}
+                        title={`Cage ${cage.id}: ${act}`}
+                      >
+                        <div className="cage-bars" />
+                        <div className="cage-feed-tray" />
+                        <div className="cage-water-nipple" />
+                        <div className={`cage-chicken ${act}`}>
+                          <div className="cage-bird-body">
+                            <span className="cage-bird-comb" />
+                            <span className="cage-bird-eye" />
+                            <span className="cage-bird-beak" />
+                            {act === 'panting' && <span className="cage-bird-sweat" />}
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  )
-                })}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Selected Cage Caption or Movement Summary */}
+                <div className="live-movement-bar">
+                  {selectedCage !== null ? (
+                    <span className="cage-selected-label">
+                      <b>Cage {selectedCage}</b> ·{' '}
+                      {cages.find((c) => c.id === selectedCage)?.action.toUpperCase()}
+                      <button
+                        type="button"
+                        className="cage-deselect-btn"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedCage(null)
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ) : (
+                    <span>
+                      Movement: <b>{st(house, 'mov') || 'Busy and healthy'}</b>
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Selected Cage Caption or Movement Summary */}
-              <div className="live-movement-bar">
-                {selectedCage !== null ? (
-                  <span className="cage-selected-label">
-                    <b>Cage {selectedCage}</b> ·{' '}
-                    {cages.find((c) => c.id === selectedCage)?.action.toUpperCase()}
-                    <button
-                      type="button"
-                      className="cage-deselect-btn"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setSelectedCage(null)
-                      }}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ) : (
-                  <span>
-                    Movement: <b>{st(house, 'mov') || 'Busy and healthy'}</b>
-                  </span>
+              {/* Action Count Legend */}
+              <div className="live-legend-row">
+                <div className="live-legend-item">
+                  <span className="leg-dot eating" />
+                  <span>Eating {actionCounts.eating}</span>
+                </div>
+                <div className="live-legend-item">
+                  <span className="leg-dot drinking" />
+                  <span>Drinking {actionCounts.drinking}</span>
+                </div>
+                <div className="live-legend-item">
+                  <span className="leg-dot resting" />
+                  <span>Resting {actionCounts.resting}</span>
+                </div>
+                <div className="live-legend-item">
+                  <span className="leg-dot moving" />
+                  <span>Moving {actionCounts.moving}</span>
+                </div>
+                {actionCounts.panting > 0 && (
+                  <div className="live-legend-item">
+                    <span className="leg-dot panting" />
+                    <span>Panting {actionCounts.panting}</span>
+                  </div>
                 )}
               </div>
+              <p className="live-subnote">
+                One bird in each cage. Tap a cage to check on it.
+              </p>
             </div>
-
-            {/* Action Count Legend */}
-            <div className="live-legend-row">
-              <div className="live-legend-item">
-                <span className="leg-dot eating" />
-                <span>Eating {actionCounts.eating}</span>
-              </div>
-              <div className="live-legend-item">
-                <span className="leg-dot drinking" />
-                <span>Drinking {actionCounts.drinking}</span>
-              </div>
-              <div className="live-legend-item">
-                <span className="leg-dot resting" />
-                <span>Resting {actionCounts.resting}</span>
-              </div>
-              <div className="live-legend-item">
-                <span className="leg-dot moving" />
-                <span>Moving {actionCounts.moving}</span>
-              </div>
-              {actionCounts.panting > 0 && (
-                <div className="live-legend-item">
-                  <span className="leg-dot panting" />
-                  <span>Panting {actionCounts.panting}</span>
-                </div>
-              )}
-            </div>
-            <p className="live-subnote">
-              One bird in each cage. Tap a cage to check on it.
-            </p>
 
             {/* Sound Player in the House */}
-            <div className="live-sound-card">
+            <div className="live-sound-card brand-card">
               <div className="live-sound-header">
                 <div>
                   <div className="live-sound-label">SOUND IN THE HOUSE</div>
@@ -1250,15 +1236,15 @@ function MobileDashboard({
               </div>
 
               {/* Sound Wave Visualizer Dots */}
-              <div className={`sound-waveform ${isPlayingSound ? 'active' : ''}`}>
+              <div className={`sound-waveform ${isPlayingSound ? 'active' : ''}`} aria-hidden="true">
                 {Array.from({ length: 32 }).map((_, i) => (
                   <span
                     key={i}
                     className="wave-dot"
                     style={{
-                      animationDelay: `${(i * 0.05).toFixed(2)}s`,
-                      height: isPlayingSound ? `${6 + (i % 5) * 3}px` : '4px',
-                    }}
+                      '--wave-delay': `${-i * 47}ms`,
+                      '--wave-level': 0.42 + 0.58 * Math.sin((i / 31) * Math.PI),
+                    } as CSSProperties}
                   />
                 ))}
               </div>
@@ -1283,7 +1269,7 @@ function MobileDashboard({
                 <div className="moments-list">
                   <button
                     type="button"
-                    className={`moment-row ${activeMoment === 'live' ? 'active' : ''}`}
+                    className={`moment-row brand-inset ${activeMoment === 'live' ? 'active' : ''}`}
                     onClick={() => setActiveMoment('live')}
                   >
                     <span className="moment-play-icon">▶</span>
@@ -1291,7 +1277,7 @@ function MobileDashboard({
                   </button>
                   <button
                     type="button"
-                    className={`moment-row ${activeMoment === '1030' ? 'active' : ''}`}
+                    className={`moment-row brand-inset ${activeMoment === '1030' ? 'active' : ''}`}
                     onClick={() => setActiveMoment('1030')}
                   >
                     <span className="moment-play-icon">▶</span>
@@ -1299,7 +1285,7 @@ function MobileDashboard({
                   </button>
                   <button
                     type="button"
-                    className={`moment-row ${activeMoment === '0600' ? 'active' : ''}`}
+                    className={`moment-row brand-inset ${activeMoment === '0600' ? 'active' : ''}`}
                     onClick={() => setActiveMoment('0600')}
                   >
                     <span className="moment-play-icon">▶</span>
@@ -1316,7 +1302,7 @@ function MobileDashboard({
                 <span>12 AM – 12 PM</span>
               </div>
               <div className="today-so-far-grid">
-                <div className="today-so-far-card">
+                <div className="today-so-far-card brand-inset">
                   <div className="tsf-label">Sound</div>
                   <div className="tsf-val">{st(house, 'snd') || 'Calm'}</div>
                   <svg className="tsf-mini-chart" viewBox="0 0 100 24">
@@ -1330,7 +1316,7 @@ function MobileDashboard({
                   <div className="tsf-footer">{cur(house, 'snd')} out of 100 · alert at 75</div>
                 </div>
 
-                <div className="today-so-far-card">
+                <div className="today-so-far-card brand-inset">
                   <div className="tsf-label">Movement</div>
                   <div className="tsf-val">{st(house, 'mov') || 'Busy and healthy'}</div>
                   <svg className="tsf-mini-chart" viewBox="0 0 100 24">
@@ -1371,15 +1357,11 @@ function MobileDashboard({
         <section className={`screen ${tab === 'settings' ? 'on' : ''}`}>
           <MobileSettings
             account={account}
-            onSaveProfile={onSaveProfile}
-            onSetFingerprint={onSetFingerprint}
             dark={isDarkMode}
             largeText={isBigText}
-            offline={offline}
             onToggleTheme={toggleTheme}
             onTextSize={toggleBigText}
             onPrivacy={() => setShowPrivacy(true)}
-            onLogout={onLogout}
           />
         </section>
       </div>
@@ -1387,7 +1369,8 @@ function MobileDashboard({
       {/* ==============================================================
           BOTTOM NAVIGATION (Home, House, Live, Settings)
          ============================================================== */}
-      <nav className="app-nav" aria-label="Main">
+      <nav className="app-nav" aria-label="Main" style={{ '--nav-position': navPosition } as CSSProperties}>
+        <span className="app-nav-highlight" aria-hidden="true" />
         <button
           type="button"
           aria-current={tab === 'home' ? 'page' : undefined}

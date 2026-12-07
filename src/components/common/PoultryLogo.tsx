@@ -6,6 +6,9 @@ export interface PoultryLogoProps {
   style?: React.CSSProperties
   variant?: 'emblem' | 'appIcon'
   animated?: boolean
+  mood?: 'open' | 'worried' | 'sleeping' | 'celebrating'
+  gaze?: 'forward' | 'down'
+  wing?: 'down' | 'hide' | 'peek'
 }
 
 /**
@@ -18,6 +21,9 @@ export const PoultryLogoIcon: React.FC<PoultryLogoProps> = ({
   style,
   variant = 'emblem',
   animated = false,
+  mood = 'open',
+  gaze = 'forward',
+  wing = 'down',
 }) => {
   const uid = useId().replace(/:/g, '')
 
@@ -173,6 +179,7 @@ export const PoultryLogoIcon: React.FC<PoultryLogoProps> = ({
       width={size}
       height={size}
       className={className}
+      data-mood={mood}
       style={{
         display: 'block',
         ...(animated ? { animation: 'poultryFloat 6s ease-in-out infinite' } : {}),
@@ -335,12 +342,26 @@ export const PoultryLogoIcon: React.FC<PoultryLogoProps> = ({
           <ellipse cx="354" cy="240" rx="5.5" ry="2.8" fill="#A85F00" opacity=".7" transform="rotate(18 354 240)" />
           <path d="M338 288C372 288 408 286 430 282C412 298 376 308 340 308Z" fill={`url(#${bk2Id})`} />
           <g transform="translate(282 240)">
-            <circle r="22" fill="#E7CC98" opacity=".55" />
-            <circle r="19" fill={`url(#${irId})`} stroke="#8A4B00" strokeOpacity=".55" strokeWidth="2" />
-            <circle r="9.6" fill="#120A04" />
-            <circle cx="-5.5" cy="-6.5" r="5.4" fill="#fff" />
-            <circle cx="6" cy="6" r="2.4" fill="#fff" opacity=".8" />
+            {mood === 'sleeping' || mood === 'celebrating' ? (
+              <path d={mood === 'sleeping' ? 'M-16 0Q0 18 16 0' : 'M-16 4Q0-16 16 4'} fill="none"
+                stroke="#58350F" strokeWidth="6" strokeLinecap="round" />
+            ) : (
+              <>
+                <circle r="22" fill="#E7CC98" opacity=".55" />
+                <circle r="19" fill={`url(#${irId})`} stroke="#8A4B00" strokeOpacity=".55" strokeWidth="2" />
+                <g className="auth-pg" transform={gaze === 'down' ? 'translate(3 5)' : undefined}>
+                  <circle r="9.6" fill="#120A04" />
+                  <circle cx="-5.5" cy="-6.5" r="5.4" fill="#fff" />
+                  <circle cx="6" cy="6" r="2.4" fill="#fff" opacity=".8" />
+                </g>
+                {mood === 'worried' && <path d="M-22-26Q-6-40 17-30" fill="none" stroke="#744629" strokeWidth="5" strokeLinecap="round" />}
+              </>
+            )}
           </g>
+          {wing !== 'down' && (
+            <path d={wing === 'hide' ? 'M182 338Q193 269 255 230Q274 215 303 224Q290 272 257 308Q220 344 182 338Z' : 'M182 338Q209 276 260 250Q291 235 310 248Q278 303 242 322Q207 348 182 338Z'}
+              fill={`url(#${scId})`} stroke="#D2B577" strokeWidth="3" />
+          )}
         </g>
         <path d="M54.9 182.8A214 214 0 0 1 226.2 44.1" fill="none" stroke={`url(#${glId})`} strokeWidth="12" strokeLinecap="round" />
       </g>

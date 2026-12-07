@@ -4,8 +4,10 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from secrets import token_urlsafe
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import uuid4
 
+import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from argon2.low_level import Type
@@ -13,19 +15,22 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringConstraints, ValidationError
 from pydantic import field_validator, model_validator
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
+from backend.auth_tokens import auth_settings, issue_access_token, read_access_token
 from backend.database import get_database_engine
-from backend.models import AccountSession, User
+from backend.models import AccountRole, AccountSession, User
 
 router = APIRouter(prefix="/api/auth", tags=["Accounts"])
 password_hasher = PasswordHasher(type=Type.ID)
 dummy_password_hash = password_hasher.hash(token_urlsafe(32))
 bearer_scheme = HTTPBearer(auto_error=False)
 session_lifetime = timedelta(hours=12)
+refresh_prefix = "pp_rt_"
 
 
 class AccountContact(BaseModel):
@@ -106,6 +111,7 @@ class RegisteredUser(BaseModel):
     farm_name: str | None
     email: str | None
     phone_number: str | None
+    role: AccountRole
     created_at: datetime
 
 
@@ -119,10 +125,20 @@ class LoginRequest(AccountContact):
         return self
 
 
-class SignedInSession(BaseModel):
-    token: str
+class AccessCredentials(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
+
+
+class SignedInSession(AccessCredentials):
+    refresh_token: str
+    refresh_expires_at: datetime
     user: RegisteredUser
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: SecretStr = Field(min_length=49, max_length=49)
 
 
 def account_engine() -> Engine:
@@ -135,22 +151,63 @@ def account_engine() -> Engine:
     return engine
 
 
-def session_token_hash(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]) -> str:
-    if credentials is None or len(credentials.credentials) != 43:
+def signing_secret() -> str:
+    try:
+        return auth_settings().jwt_secret.get_secret_value()
+    except ValidationError as error:
+        raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
+
+
+def session_ended() -> HTTPException:
+    return HTTPException(status_code=401, detail="Your session has ended.", headers={"WWW-Authenticate": "Bearer"})
+
+
+def bearer_session(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> ColumnElement[bool]:
+    if credentials is None:
         raise HTTPException(status_code=401, detail="Sign in to continue.", headers={"WWW-Authenticate": "Bearer"})
-    return sha256(credentials.credentials.encode()).hexdigest()
+    token = credentials.credentials
+    # Existing opaque sessions keep working until their original expiry.
+    if re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
+        return and_(AccountSession.session_id.is_(None), AccountSession.token_hash == sha256(token.encode()).hexdigest())
+    if len(token) > 2048 or token.count(".") != 2:
+        raise session_ended()
+    try:
+        user_id, session_id = read_access_token(token, signing_secret())
+    except (jwt.InvalidTokenError, TypeError, ValueError) as error:
+        raise session_ended() from error
+    return and_(AccountSession.session_id == session_id, AccountSession.user_id == user_id)
 
 
-def session_user(session: Session, token_hash: str) -> User:
+def refresh_session(credentials: RefreshRequest) -> ColumnElement[bool]:
+    token = credentials.refresh_token.get_secret_value()
+    if not re.fullmatch(refresh_prefix + r"[A-Za-z0-9_-]{43}", token):
+        raise session_ended()
+    return and_(AccountSession.session_id.is_not(None), AccountSession.token_hash == sha256(token.encode()).hexdigest())
+
+
+def session_user(session: Session, condition: ColumnElement[bool]) -> User:
     user = session.scalar(
         select(User).join(AccountSession).where(
-            AccountSession.token_hash == token_hash,
+            condition,
             AccountSession.expires_at > datetime.now(timezone.utc),
         )
     )
     if user is None:
-        raise HTTPException(status_code=401, detail="Your session has ended.", headers={"WWW-Authenticate": "Bearer"})
+        raise session_ended()
     return user
+
+
+def authenticated_user(
+    condition: Annotated[ColumnElement[bool], Depends(bearer_session)],
+    engine: Annotated[Engine, Depends(account_engine)],
+) -> User:
+    try:
+        with Session(engine) as session:
+            return session_user(session, condition)
+    except OperationalError as error:
+        raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
 
 
 @router.post(
@@ -187,7 +244,8 @@ def register_account(registration: RegistrationRequest, engine: Annotated[Engine
 
 @router.post("/login")
 def login_account(
-    login: LoginRequest, response: Response, engine: Annotated[Engine, Depends(account_engine)]
+    login: LoginRequest, response: Response, engine: Annotated[Engine, Depends(account_engine)],
+    secret: Annotated[str, Depends(signing_secret)],
 ) -> SignedInSession:
     contact = User.email == login.email if login.email is not None else User.phone_number == login.phone_number
     try:
@@ -204,40 +262,66 @@ def login_account(
                 user.password_hash = password_hasher.hash(password)
 
             now = datetime.now(timezone.utc)
-            token = token_urlsafe(32)
-            expires_at = now + session_lifetime
+            refresh_token = refresh_prefix + token_urlsafe(32)
+            refresh_expires_at = now + session_lifetime
+            session_id = uuid4()
+            access_token, expires_at = issue_access_token(user.id, session_id, refresh_expires_at, now, secret)
             session.execute(delete(AccountSession).where(AccountSession.expires_at <= now))
-            session.add(AccountSession(token_hash=sha256(token.encode()).hexdigest(), user_id=user.id, expires_at=expires_at))
+            session.add(AccountSession(
+                token_hash=sha256(refresh_token.encode()).hexdigest(),
+                session_id=session_id,
+                user_id=user.id,
+                expires_at=refresh_expires_at,
+            ))
             response.headers["Cache-Control"] = "no-store"
-            return SignedInSession(token=token, expires_at=expires_at, user=RegisteredUser.model_validate(user))
+            return SignedInSession(
+                access_token=access_token, expires_at=expires_at, refresh_token=refresh_token,
+                refresh_expires_at=refresh_expires_at, user=RegisteredUser.model_validate(user),
+            )
+    except OperationalError as error:
+        raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
+
+
+@router.post("/refresh")
+def refresh_account(
+    credentials: RefreshRequest, response: Response, engine: Annotated[Engine, Depends(account_engine)],
+    secret: Annotated[str, Depends(signing_secret)],
+) -> AccessCredentials:
+    condition = refresh_session(credentials)
+    try:
+        with Session(engine) as session:
+            now = datetime.now(timezone.utc)
+            record = session.scalar(select(AccountSession).where(condition, AccountSession.expires_at > now))
+            if record is None or record.session_id is None:
+                raise session_ended()
+            access_token, expires_at = issue_access_token(
+                record.user_id, record.session_id, record.expires_at, now, secret
+            )
+            response.headers["Cache-Control"] = "no-store"
+            return AccessCredentials(access_token=access_token, expires_at=expires_at)
     except OperationalError as error:
         raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
 
 
 @router.get("/me")
 def current_account(
-    token_hash: Annotated[str, Depends(session_token_hash)],
-    engine: Annotated[Engine, Depends(account_engine)],
+    user: Annotated[User, Depends(authenticated_user)],
     response: Response,
 ) -> RegisteredUser:
-    try:
-        with Session(engine) as session:
-            response.headers["Cache-Control"] = "no-store"
-            return RegisteredUser.model_validate(session_user(session, token_hash))
-    except OperationalError as error:
-        raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
+    response.headers["Cache-Control"] = "no-store"
+    return RegisteredUser.model_validate(user)
 
 
 @router.put("/me")
 def update_account(
     details: ProfileDetails,
-    token_hash: Annotated[str, Depends(session_token_hash)],
+    condition: Annotated[ColumnElement[bool], Depends(bearer_session)],
     engine: Annotated[Engine, Depends(account_engine)],
     response: Response,
 ) -> RegisteredUser:
     try:
         with Session(engine) as session, session.begin():
-            user = session_user(session, token_hash)
+            user = session_user(session, condition)
             user.full_name = details.full_name
             user.birthdate = details.birthdate
             user.location = details.location
@@ -250,11 +334,13 @@ def update_account(
 
 @router.post("/logout", status_code=204)
 def logout_account(
-    token_hash: Annotated[str, Depends(session_token_hash)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     engine: Annotated[Engine, Depends(account_engine)],
+    refresh: RefreshRequest | None = None,
 ) -> None:
+    condition = refresh_session(refresh) if refresh else bearer_session(credentials)
     try:
         with Session(engine) as session, session.begin():
-            session.execute(delete(AccountSession).where(AccountSession.token_hash == token_hash))
+            session.execute(delete(AccountSession).where(condition))
     except OperationalError as error:
         raise HTTPException(status_code=503, detail="Account access is unavailable.") from error

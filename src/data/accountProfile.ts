@@ -1,5 +1,15 @@
 import type { AccountProfileInput } from './authApi'
 
+export function nationalNumber(value: string) {
+  const compact = value.replace(/[\s().-]/g, '')
+  return /^(?:\+?63|0)?(9\d{9})$/.exec(compact)?.[1]
+}
+
+export function displayPhoneNumber(value: string) {
+  const digits = nationalNumber(value)
+  return digits ? `+63 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : value
+}
+
 export function currentLocalDate() {
   const date = new Date()
   const month = String(date.getMonth() + 1).padStart(2, '0')
