@@ -3,8 +3,10 @@ import type { FormEvent } from 'react'
 import { ArrowLeft, CalendarDays } from 'lucide-react'
 import type { Account, AccountProfileInput } from '../../data/authApi'
 import { profileFieldErrors } from '../../data/accountProfile'
+import { withMinimumDuration } from '../../data/loading'
 import { ProfileField } from './ProfileFields'
 import { PoultryLogoIcon } from './PoultryLogo'
+import ProcessingSpinner from './ProcessingSpinner'
 
 const prefix = 'edit-profile'
 const birthdateId = `${prefix}-birthdate`
@@ -106,7 +108,7 @@ export default function ProfileEditDialog({
     setBusy(true)
     setRequestError('')
     try {
-      await onSave(updated)
+      await withMinimumDuration(() => onSave(updated))
       dialog.current?.close('saved')
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'Could not save your profile. Try again.')
@@ -193,7 +195,10 @@ export default function ProfileEditDialog({
             <PoultryLogoIcon size={30} mood="worried" />{requestError}
           </p>}
           <div className="profile-dialog-actions">
-            <button type="submit" className="brand-primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save changes'}</button>
+            <button type="submit" className="brand-primary profile-save-button" disabled={busy || !changed} data-working={busy}>
+              <span aria-live="polite">{busy ? 'Saving changes…' : 'Save changes'}</span>
+              {busy && <ProcessingSpinner />}
+            </button>
           </div>
         </div>
       </form>

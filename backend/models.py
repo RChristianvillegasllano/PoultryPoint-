@@ -23,16 +23,22 @@ class TelemetryReading(Base):
         CheckConstraint("humidity BETWEEN 0 AND 100", name="ck_telemetry_humidity"),
         CheckConstraint("sound BETWEEN 0 AND 100", name="ck_telemetry_sound"),
         CheckConstraint("movement BETWEEN 0 AND 100", name="ck_telemetry_movement"),
+        CheckConstraint(
+            "temperature IS NOT NULL OR humidity IS NOT NULL OR sound IS NOT NULL OR movement IS NOT NULL",
+            name="ck_telemetry_has_measurement",
+        ),
+        UniqueConstraint("message_id", name="uq_telemetry_message_id"),
         Index("ix_telemetry_house_recorded_at", "house_id", "recorded_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     house_id: Mapped[str] = mapped_column(Text)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    temperature: Mapped[float] = mapped_column(Float)
-    humidity: Mapped[float] = mapped_column(Float)
-    sound: Mapped[int]
-    movement: Mapped[int]
+    temperature: Mapped[float | None] = mapped_column(Float)
+    humidity: Mapped[float | None] = mapped_column(Float)
+    sound: Mapped[int | None]
+    movement: Mapped[int | None]
+    message_id: Mapped[UUID | None] = mapped_column(Uuid)
 
 
 class User(Base):

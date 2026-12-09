@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Fingerprint, LogIn, UserRoundPlus } from 'lucide-react'
+import { ArrowLeft, Fingerprint } from 'lucide-react'
 import { PrivacyPolicyContent } from './PrivacyContent'
 import { TermsContent } from './TermsContent'
-import AuthBarnRoof from '../components/common/AuthBarnRoof'
 import { PoultryLogoIcon } from '../components/common/PoultryLogo'
 import ProfileFields from '../components/common/ProfileFields'
+import ProcessingSpinner from '../components/common/ProcessingSpinner'
 import { nationalNumber, profileFieldErrors } from '../data/accountProfile'
+import { withMinimumDuration } from '../data/loading'
 import { useAuth } from '../context/useAuth'
 import type { AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
 import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../data/deviceSession'
@@ -17,9 +18,6 @@ import './privacy.css'
 type View = 'welcome' | 'login' | 'fingerprint' | 'signup' | 'forgot'
 type ContactMode = 'phone' | 'email'
 type Contact = { mode: ContactMode; phone: string; email: string }
-type Look = 'fwd' | 'down'
-type Wing = 'down' | 'hide' | 'peek'
-type Mood = 'idle' | 'oops'
 type LegalDocument = 'terms' | 'privacy'
 
 const emptyContact: Contact = { mode: 'phone', phone: '', email: '' }
@@ -53,50 +51,12 @@ function passwordStrength(password: string) {
   return 1 + Number(mixedCase) + Number(numberOrSymbol) + Number(password.length >= 12)
 }
 
-const IC = {
-  mail: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="3" />
-      <path d="M3 8l9 6 9-6" />
-    </>
-  ),
-  phone: (
-    <>
-      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
-      <path d="M11 18h2" />
-    </>
-  ),
-  lock: (
-    <>
-      <rect x="5" y="11" width="14" height="10" rx="3" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </>
-  ),
-  user: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-    </>
-  ),
-  chevron: <path d="M15 5l-7 7 7 7" />,
-  arrow: <path d="M5 12h13m-6-6 6 6-6 6" />,
-}
-
-const Ic = ({ name }: { name: keyof typeof IC }) => (
-  <span className="auth-ic" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round">{IC[name]}</svg>
-  </span>
-)
-
-
 function Field({
-  id, label, type, icon, value, onChange, onBlur, placeholder, error, autoComplete, hint, modeSwitch,
+  id, label, type, value, onChange, onBlur, placeholder, error, autoComplete, hint, modeSwitch,
 }: {
   id: string
   label: string
   type: 'text' | 'email' | 'tel' | 'password'
-  icon: keyof typeof IC
   value: string
   onChange: (value: string) => void
   onBlur?: () => void
@@ -122,33 +82,34 @@ function Field({
           </button>
         )}
       </div>
-      <div className="auth-fl brand-input">
-        <Ic name={icon} />
+      <div className="auth-field-body">
         {phone && <span id={id + '-prefix'} className="auth-prefix">+63</span>}
-        <input
-          id={id}
-          name={id}
-          type={password && visible ? 'text' : type}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          inputMode={phone ? 'tel' : undefined}
-          required
-          aria-invalid={error ? true : undefined}
-          aria-describedby={description || undefined}
-        />
-        {password && (
-          <button
-            type="button"
-            className="auth-show-btn"
-            aria-label={visible ? 'Hide password' : 'Show password'}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? 'Hide' : 'Show'}
-          </button>
-        )}
+        <div className="auth-fl brand-input">
+          <input
+            id={id}
+            name={id}
+            type={password && visible ? 'text' : type}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            onBlur={onBlur}
+            placeholder={placeholder}
+            autoComplete={autoComplete}
+            inputMode={phone ? 'tel' : undefined}
+            required
+            aria-invalid={error ? true : undefined}
+            aria-describedby={description || undefined}
+          />
+          {password && (
+            <button
+              type="button"
+              className="auth-show-btn"
+              aria-label={visible ? 'Hide password' : 'Show password'}
+              onClick={() => setVisible(!visible)}
+            >
+              {visible ? 'Hide' : 'Show'}
+            </button>
+          )}
+        </div>
       </div>
       {hint && <p id={id + '-hint'} className="auth-field-hint">{hint}</p>}
       {error && <div className="auth-err" id={id + '-error'}>{error}</div>}
@@ -171,7 +132,6 @@ function ContactField({
       id={id}
       label={phone ? 'Mobile number' : 'Email address'}
       type={phone ? 'tel' : 'email'}
-      icon={phone ? 'phone' : 'mail'}
       value={contact[contact.mode]}
       onChange={(value) => onChange({ ...contact, [contact.mode]: value })}
       onBlur={phone ? () => {
@@ -195,7 +155,6 @@ export default function AuthPage() {
   const { offline, signIn, register, signInWithFingerprint, startSession } = useAuth()
   const [view, setView] = useState<View>('welcome')
   const [signupStep, setSignupStep] = useState(1)
-  const [returningToStep, setReturningToStep] = useState(false)
   const [loginContact, setLoginContact] = useState(emptyContact)
   const [signupContact, setSignupContact] = useState(emptyContact)
   const [loginPassword, setLoginPassword] = useState('')
@@ -211,9 +170,6 @@ export default function AuthPage() {
   const [deviceInfo, setDeviceInfo] = useState<DeviceSessionInfo | null>(null)
   const [unlockedSession, setUnlockedSession] = useState<RestoredDeviceSession | null>(null)
   const [largeText, setLargeText] = useState(false)
-  const [look, setLook] = useState<Look>('fwd')
-  const [wing, setWing] = useState<Wing>('down')
-  const [mood, setMood] = useState<Mood>('idle')
   const pageRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -224,10 +180,9 @@ export default function AuthPage() {
   const working = pending || unlockedSession !== null
   const canUseFingerprint = Boolean(deviceInfo?.fingerprint && deviceInfo.locked)
   const isSignIn = view === 'login' || view === 'fingerprint'
-  const lights = unlockedSession ? 6 : view === 'signup' ? signupStep * 2 : isSignIn ? 2 : 0
   const title = view === 'signup' ? signupTitles[signupStep - 1]
     : isSignIn ? deviceInfo?.firstName ? `Welcome back, ${deviceInfo.firstName}` : 'Welcome back'
-    : view === 'forgot' ? 'Password recovery' : 'Welcome to your farm'
+    : view === 'forgot' ? 'Password recovery' : 'Check on your flock, wherever you are.'
 
   useEffect(() => {
     if (!hasDeviceSession()) return
@@ -255,7 +210,7 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (!unlockedSession) return
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 560
+    const duration = 220
     const timer = window.setTimeout(() => startSession(unlockedSession.session, unlockedSession.offline), duration)
     return () => window.clearTimeout(timer)
   }, [startSession, unlockedSession])
@@ -275,7 +230,6 @@ export default function AuthPage() {
     setErrors({})
     setRequestError('')
     setNotice('')
-    setMood('idle')
     focusHeading.current = true
     setView(next)
   }
@@ -283,8 +237,6 @@ export default function AuthPage() {
   function changeSignupStep(step: number) {
     setErrors({})
     setRequestError('')
-    setMood('idle')
-    setReturningToStep(step < signupStep)
     focusHeading.current = true
     setSignupStep(step)
   }
@@ -302,27 +254,25 @@ export default function AuthPage() {
     if (!firstInvalid) return true
     invalidInput.current = firstInvalid
     setErrors(fields)
-    setMood('oops')
     return false
   }
 
-  async function sendAccountRequest(send: () => Promise<void>) {
+  async function sendAccountRequest<T>(send: () => Promise<T>, onComplete: (result: T) => void) {
     if (submitting.current) return
     submitting.current = true
     setPending(true)
     setRequestError('')
     try {
-      await send()
+      onComplete(await withMinimumDuration(send))
     } catch (error) {
       setRequestError(error instanceof Error ? error.message : 'Account access is unavailable. Try again shortly.')
-      setMood('oops')
     } finally {
       submitting.current = false
       setPending(false)
     }
   }
 
-  function openBarn(session: AuthSession, offline = false) {
+  function finishSignIn(session: AuthSession, offline = false) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) startSession(session, offline)
     else setUnlockedSession({ session, offline })
   }
@@ -335,30 +285,33 @@ export default function AuthPage() {
           setDeviceInfo(await deviceSessionInfo())
           throw new Error('Your saved session expired. Log in with your password.')
         }
-        openBarn(saved.session, saved.offline)
+        return saved
       } catch (error) {
-        if (fingerprintCanceled(error)) return
+        if (fingerprintCanceled(error)) return null
         throw error
       }
+    }, (saved) => {
+      if (saved) finishSignIn(saved.session, saved.offline)
     })
   }
 
   function submitLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current || unlockedSession) return
     if (validate({
       'login-contact': contactError(loginContact),
       'login-pw': loginPassword.trim() ? '' : 'Enter your password.',
     })) {
-      void sendAccountRequest(async () => {
-        const session = await signIn(accountContact(loginContact), loginPassword, remember, deviceInfo)
+      void sendAccountRequest(() => signIn(accountContact(loginContact), loginPassword, remember, deviceInfo), (session) => {
         setLoginPassword('')
-        openBarn(session)
+        finishSignIn(session)
       })
     }
   }
 
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current || unlockedSession) return
     const passwordLength = [...signupPassword].length
     if (signupStep === 1) {
       if (validate({
@@ -373,8 +326,7 @@ export default function AuthPage() {
         ? 'Enter at least 8 characters.' : passwordLength > 128 ? 'Use 128 characters or fewer.' : '',
       'signup-terms': agreedTerms ? '' : 'Agree to the Terms of Use and Privacy Policy to continue.',
     })) {
-      void sendAccountRequest(async () => {
-        await register(accountContact(signupContact), signupProfile, signupPassword)
+      void sendAccountRequest(() => register(accountContact(signupContact), signupProfile, signupPassword), () => {
         setLoginContact(signupContact)
         setLoginPassword('')
         setSignupPassword('')
@@ -398,7 +350,7 @@ export default function AuthPage() {
       {notice && <p className="auth-sub" role="status">{notice}</p>}
       <ContactField id="login-contact" contact={loginContact} login
         onChange={updateField('login-contact', setLoginContact)} error={errors['login-contact']} />
-      <Field id="login-pw" label="Password" type="password" icon="lock"
+      <Field id="login-pw" label="Password" type="password"
         value={loginPassword} onChange={updateField('login-pw', setLoginPassword)}
         autoComplete="current-password" placeholder="Enter your password" error={errors['login-pw']} />
       <button type="button" className="auth-lnk auth-forgot" disabled={pending} onClick={() => changeView('forgot')}>
@@ -414,17 +366,14 @@ export default function AuthPage() {
           </span>
         </label>
       )}
-      <button type="button" className="auth-lnk auth-account-link" disabled={working}
-        onClick={() => changeView('signup')}>New to PoultryPoint? <span>Create an account</span></button>
     </form>
   )
 
   const signupView = (
-    <form key={signupStep} id="signup-form" className="auth-v" data-backward={returningToStep}
-      noValidate onSubmit={submitSignup}>
+    <form key={signupStep} id="signup-form" className="auth-v" noValidate onSubmit={submitSignup}>
       {signupStep === 1 && (
         <>
-          <Field id="signup-name" label="Your name" type="text" icon="user"
+          <Field id="signup-name" label="Full name" type="text"
             value={signupProfile.full_name}
             onChange={updateField('signup-name', (full_name: string) => {
               setSignupProfile((previous) => ({ ...previous, full_name }))
@@ -442,7 +391,7 @@ export default function AuthPage() {
       )}
       {signupStep === 3 && (
         <>
-          <Field id="signup-pw" label="Password" type="password" icon="lock"
+          <Field id="signup-pw" label="Password" type="password"
             value={signupPassword} onChange={updateField('signup-pw', setSignupPassword)}
             autoComplete="new-password" placeholder="Choose a password"
             hint="Use at least 8 characters." error={errors['signup-pw']} />
@@ -473,11 +422,6 @@ export default function AuthPage() {
           </div>
         </>
       )}
-      {signupStep === 1 && (
-        <button type="button" className="auth-lnk auth-account-link" onClick={() => changeView('login')}>
-          Already have an account? <span>Log in</span>
-        </button>
-      )}
     </form>
   )
 
@@ -491,75 +435,49 @@ export default function AuthPage() {
 
 
   return (
-    <main ref={pageRef} className="auth-page brand-page-surface" data-large-text={largeText} aria-labelledby="auth-heading">
-      <header className="auth-scene">
-        <AuthBarnRoof />
-        <div className="auth-beam">
-          <button type="button" className="auth-beam-button auth-back-button" aria-label="Back"
-            hidden={view === 'welcome'} disabled={working}
-            onClick={() => {
+    <main ref={pageRef} className="auth-page" data-large-text={largeText} aria-labelledby="auth-heading">
+      <div className="auth-layout" data-v={view} data-unlocked={Boolean(unlockedSession)} inert={Boolean(unlockedSession)}>
+        <header className="auth-toolbar">
+          {view === 'welcome' ? <span className="auth-wordmark">PoultryPoint</span> : (
+            <button type="button" className="auth-lnk auth-back" disabled={working} onClick={() => {
               if (view === 'forgot') changeView('login')
               else if (view === 'signup' && signupStep > 1) changeSignupStep(signupStep - 1)
               else changeView('welcome')
-            }}><Ic name="chevron" /></button>
-          <div className="auth-sign brand-plate">
-            <div className="auth-hen">
-              <PoultryLogoIcon size="100%" mood={unlockedSession ? 'celebrating' : mood === 'oops' ? 'worried' : 'open'}
-                gaze={look === 'down' ? 'down' : 'forward'} wing={wing} />
-            </div>
-            <span className="auth-wordmark">Poultry<span>Point</span></span>
-          </div>
-          <button type="button" className="auth-beam-button" aria-label="Bigger text" aria-pressed={largeText}
+            }}><ArrowLeft aria-hidden="true" /> Back</button>
+          )}
+          <button type="button" className="auth-text-size" aria-label="Bigger text" aria-pressed={largeText}
             onClick={() => setLargeText(!largeText)}>A+</button>
-        </div>
-      </header>
-      <div className="auth-sheet brand-card" data-v={view} data-unlocked={Boolean(unlockedSession)}>
-        <div className="auth-door auth-door-left" aria-hidden="true" />
-        <div className="auth-door auth-door-right" aria-hidden="true" />
-        <div className="auth-lights" aria-hidden="true">
-          {Array.from({ length: 6 }, (_, index) => <i key={index} data-on={index < lights} />)}
-        </div>
-        <div className="auth-plaque brand-plate">
-          <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{title}</h1>
-          {view === 'welcome' && <p>Check on your flock, wherever you are.</p>}
-          {view === 'login' && <p>Log in to check on your flock.</p>}
-          {view === 'fingerprint' && <p>Touch your phone’s fingerprint sensor.</p>}
-          {view === 'signup' && <p>Step {signupStep} of 3</p>}
-        </div>
-        {(view === 'welcome' || unlockedSession) && (
-          <div className="auth-barn-lock" aria-hidden="true">
-            <svg className="auth-lock-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path className="auth-lock-shackle" d="M8 11V8a4 4 0 0 1 8 0v3" />
-              <rect x="5" y="11" width="14" height="10" rx="3" />
-            </svg>
+        </header>
+        {view === 'welcome' && (
+          <div className="auth-mascot">
+            <PoultryLogoIcon size="76%" />
           </div>
         )}
-        <div
-          className="auth-views"
-          inert={Boolean(unlockedSession)}
-          onFocus={(event) => {
-            if (event.target instanceof HTMLInputElement) {
-              setLook('down')
-              setWing(event.target.type === 'password' ? 'hide' : event.target.id.endsWith('-pw') ? 'peek' : 'down')
-            }
-          }}
-          onBlur={() => {
-            setLook('fwd')
-            setWing('down')
-          }}
-        >
+        <div className="auth-content" inert={pending} aria-busy={pending}>
+          {view === 'signup' && (
+            <>
+              <div className="auth-progress" aria-hidden="true">
+                {[1, 2, 3].map((step) => <span key={step} data-complete={step <= signupStep} />)}
+              </div>
+              <p className="auth-step">Step {signupStep} of 3</p>
+            </>
+          )}
+          <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{title}</h1>
+          {view === 'welcome' && <p className="auth-intro">See your houses, readings, and alerts in one place.</p>}
+          {view === 'login' && <p className="auth-intro">Log in with the {loginContact.mode === 'phone' ? 'mobile number' : 'email address'} you registered.</p>}
+          {view === 'fingerprint' && <p className="auth-intro">Touch your phone’s fingerprint sensor.</p>}
           {view === 'login' && loginView}
           {view === 'signup' && signupView}
           {view === 'forgot' && forgotView}
         </div>
-        <div className="auth-actions" inert={Boolean(unlockedSession)}>
+        <footer className="auth-actions">
           {view === 'welcome' && !canUseFingerprint && (
             <>
               <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>
-                <LogIn aria-hidden="true" /> Log in
+                Log in
               </button>
               <button type="button" className="auth-btn brand-secondary" onClick={() => changeView('signup')}>
-                <UserRoundPlus aria-hidden="true" /> Create account
+                Create account
               </button>
             </>
           )}
@@ -567,11 +485,13 @@ export default function AuthPage() {
             <>
               {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><PoultryLogoIcon size={30} mood="worried" />{requestError}</p>}
               <button type="button" className="auth-btn auth-fingerprint brand-primary" disabled={working || !canUseFingerprint}
+                data-working={working}
                 onClick={() => {
                   if (view === 'welcome') changeView('fingerprint')
                   loginWithFingerprint()
                 }}>
-                <Fingerprint aria-hidden="true" /> {working ? 'Checking fingerprint…' : 'Log in with fingerprint'}
+                {working ? <ProcessingSpinner /> : <Fingerprint aria-hidden="true" />}
+                <span aria-live="polite">{working ? 'Checking fingerprint…' : 'Log in with fingerprint'}</span>
               </button>
               <button type="button" className="auth-btn brand-secondary" disabled={working}
                 onClick={() => changeView('login')}>Use password instead</button>
@@ -586,15 +506,24 @@ export default function AuthPage() {
                   {working ? (view === 'login' ? 'Logging in…' : 'Creating account…')
                     : view === 'login' ? 'Log in' : signupStep === 3 ? 'Create account' : 'Continue'}
                 </span>
-                {working ? <span className="auth-spinner" aria-hidden="true" />
-                  : <span className="auth-btn-arrow"><Ic name="arrow" /></span>}
+                {working && <ProcessingSpinner />}
               </button>
+              {view === 'login' && (
+                <p className="auth-account-link">New here?{' '}
+                  <button type="button" className="auth-lnk" disabled={working} onClick={() => changeView('signup')}>Create an account</button>
+                </p>
+              )}
+              {view === 'signup' && signupStep === 1 && (
+                <p className="auth-account-link">Already registered?{' '}
+                  <button type="button" className="auth-lnk" onClick={() => changeView('login')}>Log in</button>
+                </p>
+              )}
             </>
           )}
           {view === 'forgot' && (
             <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>Back to log in</button>
           )}
-        </div>
+        </footer>
       </div>
       <dialog ref={dialogRef} className="auth-legal brand-card" aria-labelledby="auth-legal-title">
         <div className="auth-legal-header">

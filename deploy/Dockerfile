@@ -16,7 +16,9 @@ FROM python:3.13-slim-bookworm
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    WEB_BUILD_DIR=/app/web
+    WEB_BUILD_DIR=/app/web \
+    DATABASE_REQUIRE_TLS=true \
+    DATABASE_REQUIRE_RESTRICTED_ROLE=true
 
 COPY backend/requirements.txt backend/requirements.txt
 RUN python -m pip install --no-cache-dir -r backend/requirements.txt \
@@ -28,4 +30,4 @@ COPY --from=web-build /app/dist/ web/
 USER poultrypoint
 EXPOSE 8000
 
-CMD ["sh", "-c", "python -m alembic -c backend/alembic.ini upgrade head && exec python -m uvicorn backend.main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]
+CMD ["sh", "-c", "exec python -m uvicorn backend.main:app --host 0.0.0.0 --port \"${PORT:-8000}\""]

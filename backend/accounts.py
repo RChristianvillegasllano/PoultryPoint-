@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, StringCo
 from pydantic import field_validator, model_validator
 from sqlalchemy import and_, delete, select
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import ArgumentError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -144,7 +144,7 @@ class RefreshRequest(BaseModel):
 def account_engine() -> Engine:
     try:
         engine = get_database_engine()
-    except ValidationError as error:
+    except (ArgumentError, ValidationError) as error:
         raise HTTPException(status_code=503, detail="Account access is unavailable.") from error
     if engine is None:
         raise HTTPException(status_code=503, detail="Account access is unavailable.")

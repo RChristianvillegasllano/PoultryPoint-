@@ -7,7 +7,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from backend.database import get_database_engine
+from backend.database import create_migration_engine
 from backend.models import User
 
 
@@ -20,7 +20,7 @@ def main() -> None:
         parser.error("Enter a valid account ID.")
 
     try:
-        engine = get_database_engine()
+        engine = create_migration_engine()
         if engine is None:
             parser.exit(1, "Configure the PoultryPoint database first.\n")
         with Session(engine) as session, session.begin():

@@ -219,6 +219,13 @@
   padding: .45rem .85rem;
 }
 
+.profile-save-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+
 @media (max-width: 559px) {
   .profile-dialog.brand-card {
     width: 100%;

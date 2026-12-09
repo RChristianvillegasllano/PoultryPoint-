@@ -18,20 +18,21 @@ from uuid import uuid4
 from alembic import command
 from alembic.config import Config
 import jwt
-from sqlalchemy import create_engine, select, text, update
+from sqlalchemy import create_engine, func, select, text, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from backend.accounts import account_engine
 from backend.auth_tokens import AUDIENCE, ISSUER, auth_settings
-from backend.database import get_database_engine
+from backend.database import create_migration_engine
 from backend.main import app
-from backend.models import AccountSession, User
+from backend.models import AccountSession, TelemetryReading, User
 from backend.set_account_role import main as set_account_role
+from backend.telemetry import hardware_settings
 
 
-async def request(method, url, payload=None, token=None):
+async def request(method, url, payload=None, token=None, *, gateway_token=None):
     """Call the HTTP API without opening a listener or requiring a test dependency."""
     target = urlsplit(url)
     headers = []
@@ -39,6 +40,8 @@ async def request(method, url, payload=None, token=None):
         headers.append((b"content-type", b"application/json"))
     if token is not None:
         headers.append((b"authorization", f"Bearer {token}".encode()))
+    if gateway_token is not None:
+        headers.append((b"x-gateway-token", gateway_token.encode()))
     body = json.dumps(payload).encode() if payload is not None else b""
     messages = []
     sent = False
@@ -71,9 +74,10 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
 
     @classmethod
     def setUpClass(cls):
-        database = get_database_engine()
+        database = create_migration_engine()
         if database is None or database.url.host not in {"localhost", "127.0.0.1", "::1"}:
             raise SkipTest("Configure a local PostgreSQL database to run the authentication tests.")
+        cls.addClassCleanup(database.dispose)
 
         schema = f"auth_test_{uuid4().hex}"
         with database.begin() as connection:
@@ -97,7 +101,7 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
         cls.enterClassContext(patch.dict(app.dependency_overrides, {account_engine: lambda: cls.engine}))
 
         config = Config("backend/alembic.ini")
-        with patch("backend.database.get_database_engine", return_value=cls.engine):
+        with patch("backend.database.create_migration_engine", return_value=cls.engine):
             command.upgrade(config, "0005")
             with cls.engine.begin() as connection:
                 cls.existing_user_id = connection.scalar(text(
@@ -124,6 +128,40 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
         self.assertEqual(headers[b"cache-control"], b"no-store")
         self.assertNotIn("password_hash", session["user"])
         return session
+
+    async def test_hardware_upload_retries_and_admin_read_access(self):
+        gateway_token = token_urlsafe(32)
+        self.enterContext(patch.dict(environ, {"HARDWARE_GATEWAY_TOKEN": gateway_token}))
+        hardware_settings.cache_clear()
+        self.addCleanup(hardware_settings.cache_clear)
+
+        now = datetime.now(timezone.utc)
+        payload = {"message_id": str(uuid4()), "recorded_at": now.isoformat(), "temperature": 28.4}
+        upload = "/api/hardware/readings"
+        latest = "/api/hardware/latest"
+        self.assertEqual((await request("POST", upload, payload, gateway_token="invalid"))[0], 401)
+        self.assertEqual((await request("POST", upload, {**payload, "temperature": None}, gateway_token=gateway_token))[0], 422)
+
+        signup, user = await self.make_account("hardware-test@example.net")
+        access_token = (await self.sign_in(signup))["access_token"]
+        self.assertEqual((await request("GET", latest, token=access_token))[0], 403)
+        with self.engine.begin() as connection:
+            connection.execute(update(User).where(User.id == user["id"]).values(role="admin"))
+        self.assertEqual((await request("GET", latest, token=access_token))[1], {"house_id": "h1", "reading": None})
+
+        self.assertEqual((await request("POST", upload, payload, gateway_token=gateway_token))[0], 204)
+        self.assertEqual((await request("POST", upload, payload, gateway_token=gateway_token))[0], 204)
+        older = {**payload, "message_id": str(uuid4()), "recorded_at": (now - timedelta(minutes=1)).isoformat()}
+        self.assertEqual((await request("POST", upload, older, gateway_token=gateway_token))[0], 204)
+        with self.engine.connect() as connection:
+            self.assertEqual(connection.scalar(select(func.count()).select_from(TelemetryReading)), 2)
+
+        status, body, headers = await request("GET", latest, token=access_token)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers[b"cache-control"], b"no-store")
+        self.assertEqual(body["reading"]["message_id"], payload["message_id"])
+        self.assertEqual(body["reading"]["temperature"], 28.4)
+        self.assertIsNone(body["reading"]["humidity"])
 
     async def test_role_is_server_controlled_and_rechecked_for_existing_tokens(self):
         with Session(self.engine) as session:
@@ -159,7 +197,7 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
 
     def change_role(self, user_id, role):
         with (
-            patch("backend.set_account_role.get_database_engine", return_value=self.engine),
+            patch("backend.set_account_role.create_migration_engine", return_value=self.engine),
             patch.object(sys, "argv", ["set_account_role", str(user_id), role]),
             redirect_stdout(StringIO()),
         ):

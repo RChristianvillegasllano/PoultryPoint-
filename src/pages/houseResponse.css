@@ -72,18 +72,23 @@
 }
 
 .house-warning.brand-card {
+  --house-warning-color: color-mix(in srgb, var(--bad) 75%, var(--ink));
+  --house-warning-border: color-mix(in srgb, var(--bad) 30%, var(--s1));
+  --house-warning-surface: color-mix(in srgb, var(--bad-bg) 55%, var(--s1));
   width: min(26rem, calc(100% - 2rem));
   max-height: calc(100dvh - 3rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   padding: 1.15rem;
   margin: auto;
   overflow-y: auto;
   overscroll-behavior: contain;
+  border-color: var(--house-warning-border);
   border-inline-start: 3px solid var(--bad);
+  background: var(--bad-bg);
   color: var(--ink);
   box-shadow: 0 20px 50px rgb(48 4 2 / 50%);
 }
 
-.house-warning::backdrop { background: var(--brand-backdrop); }
+.house-warning::backdrop { background: rgb(34 9 7 / .6); }
 
 .house-warning[open] { animation: house-warning-in 280ms cubic-bezier(.18,.8,.22,1) backwards; }
 .house-warning[open]::backdrop { animation: house-warning-backdrop-in 220ms ease-out backwards; }
@@ -96,13 +101,33 @@
   from { opacity: 0; }
 }
 
-.house-warning-header{display:flex;align-items:center;gap:.55rem;margin-bottom:.85rem}
+.house-warning-header {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: .85rem;
+  color: var(--house-warning-color);
+}
+
+.house-warning-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--brand-input-radius);
+  background: color-mix(in srgb, var(--bad) 16%, var(--bad-bg));
+}
+
+.house-warning-icon svg { width: 1.4rem; height: 1.4rem; }
 .house-warning h2 { margin: 0; font-size: 1.35rem; }
 
 .house-warning-groups { display: grid; gap: .75rem; }
 
-.house-warning-group {
+.house-warning .house-warning-group {
   padding: .8rem;
+  border-color: var(--house-warning-border);
+  background: var(--house-warning-surface);
 }
 
 .house-warning-group h3 { margin: 0; font-size: 1.04rem; }
@@ -120,8 +145,20 @@
   cursor: pointer;
 }
 
+.house-warning .house-warning-open {
+  background: var(--house-warning-color);
+  color: var(--bg);
+  box-shadow: none;
+}
+
+.house-warning .house-warning-dismiss {
+  border-color: var(--house-warning-border);
+  background: var(--house-warning-surface);
+  color: var(--house-warning-color);
+}
+
 .house-warning button:focus-visible {
-  outline: 2px solid var(--brand-focus);
+  outline: 2px solid var(--house-warning-color);
   outline-offset: 3px;
 }
 

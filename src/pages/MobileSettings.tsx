@@ -6,8 +6,11 @@ import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../dat
 import type { DeviceSessionInfo } from '../data/deviceSession'
 import ProfileEditDialog from '../components/common/ProfileEditDialog'
 import ProfileSummary from '../components/common/ProfileSummary'
+import ProcessingSpinner from '../components/common/ProcessingSpinner'
+import HardwareReadingCheck from '../components/monitoring/HardwareReadingCheck'
 import { PoultryLogoIcon } from '../components/common/PoultryLogo'
 import { displayPhoneNumber } from '../data/accountProfile'
+import { withMinimumDuration } from '../data/loading'
 import './settings.css'
 
 export default function MobileSettings({
@@ -22,11 +25,14 @@ export default function MobileSettings({
 }) {
   const { offline, saveProfile, setFingerprintSignIn, logout } = useAuth()
   const logoutDialog = useRef<HTMLDialogElement>(null)
+  const logoutPending = useRef(false)
+  const fingerprintPending = useRef(false)
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const [deviceInfo, setDeviceInfo] = useState<DeviceSessionInfo | null>(null)
   const [fingerprintBusy, setFingerprintBusy] = useState(false)
   const [fingerprintError, setFingerprintError] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
 
   useEffect(() => {
     if (!hasDeviceSession()) return
@@ -36,19 +42,36 @@ export default function MobileSettings({
   }, [])
 
   async function toggleFingerprint() {
-    if (!deviceInfo || fingerprintBusy) return
+    if (!deviceInfo || fingerprintPending.current) return
     const enable = !deviceInfo.locked
+    fingerprintPending.current = true
     setFingerprintBusy(true)
     setFingerprintError('')
     try {
-      await setFingerprintSignIn(enable)
-      setDeviceInfo(await deviceSessionInfo())
+      const updated = await withMinimumDuration(async () => {
+        await setFingerprintSignIn(enable)
+        return deviceSessionInfo()
+      })
+      setDeviceInfo(updated)
     } catch (error) {
       if (!fingerprintCanceled(error)) {
         setFingerprintError(error instanceof Error ? error.message : 'Could not change fingerprint sign-in. Try again.')
       }
     } finally {
+      fingerprintPending.current = false
       setFingerprintBusy(false)
+    }
+  }
+
+  async function confirmLogout() {
+    if (logoutPending.current) return
+    logoutPending.current = true
+    setLoggingOut(true)
+    try {
+      await logout()
+    } finally {
+      logoutPending.current = false
+      setLoggingOut(false)
     }
   }
 
@@ -86,13 +109,14 @@ export default function MobileSettings({
           <div className="settings-card brand-card">
             <button type="button" className="settings-row settings-action settings-fingerprint" onClick={toggleFingerprint}
               disabled={fingerprintBusy} aria-labelledby="settings-fingerprint-label" aria-describedby="settings-fingerprint-hint">
-              <span className="settings-icon"><Fingerprint aria-hidden="true" /></span>
+              <span className="settings-icon">{fingerprintBusy ? <ProcessingSpinner /> : <Fingerprint aria-hidden="true" />}</span>
               <span className="settings-copy">
                 <strong id="settings-fingerprint-label">
-                  {fingerprintBusy ? 'One moment…' : deviceInfo.locked ? 'Turn off fingerprint login' : 'Set up fingerprint login'}
+                  {deviceInfo.locked ? 'Turn off fingerprint login' : 'Set up fingerprint login'}
                 </strong>
                 <span id="settings-fingerprint-hint" role="status">
-                  {deviceInfo.locked ? 'On. Turning it off clears saved sign-in on this phone.' : 'Use your fingerprint the next time you open the app.'}
+                  {fingerprintBusy ? 'Updating fingerprint sign-in…' : deviceInfo.locked
+                    ? 'On. Turning it off clears saved sign-in on this phone.' : 'Use your fingerprint the next time you open the app.'}
                 </span>
               </span>
               <ChevronRight className="settings-chevron" aria-hidden="true" />
@@ -134,11 +158,12 @@ export default function MobileSettings({
           <div className="settings-row">
             <span className="settings-icon">{offline ? <WifiOff aria-hidden="true" /> : <Wifi aria-hidden="true" />}</span>
             <span className="settings-copy">
-              <strong>Connection</strong>
+              <strong>Account connection</strong>
               <span role="status">{offline ? 'Offline · saved profile and sample readings available' : 'Online'}</span>
             </span>
           </div>
         </div>
+        {account.role === 'admin' && <HardwareReadingCheck />}
       </section>
 
       <section className="settings-group" aria-labelledby="settings-about">
@@ -160,12 +185,15 @@ export default function MobileSettings({
       <p className="settings-version">PoultryPoint v1.0</p>
 
       <dialog ref={logoutDialog} className="settings-dialog brand-card" aria-labelledby="settings-logout-title"
-        aria-describedby="settings-logout-description">
+        aria-describedby="settings-logout-description" onCancel={(event) => { if (logoutPending.current) event.preventDefault() }}>
         <h2 id="settings-logout-title">Log out of PoultryPoint?</h2>
         <p id="settings-logout-description">You’ll need to log in again to open the dashboard.</p>
         <form method="dialog" className="settings-dialog-actions">
-          <button type="submit" className="brand-secondary" autoFocus>Cancel</button>
-          <button type="button" className="settings-confirm" onClick={logout}>Log out</button>
+          <button type="submit" className="brand-secondary" disabled={loggingOut} autoFocus>Cancel</button>
+          <button type="button" className="settings-confirm" disabled={loggingOut} onClick={confirmLogout}>
+            <span aria-live="polite">{loggingOut ? 'Logging out…' : 'Log out'}</span>
+            {loggingOut && <ProcessingSpinner />}
+          </button>
         </form>
       </dialog>
     </div>

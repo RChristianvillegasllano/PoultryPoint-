@@ -66,7 +66,14 @@
   color: var(--g);
 }
 .settings-fingerprint:focus-visible { outline-offset: -3px; }
-.settings-fingerprint:disabled { opacity: .7; cursor: default; }
+.settings-fingerprint:disabled,
+.settings-hardware-check:disabled { opacity: .7; cursor: default; }
+
+.settings-hardware-status:not(:empty) {
+  margin: 0 .9rem .75rem;
+  font-size: .85rem;
+  color: var(--mut);
+}
 
 .settings-avatar {
   width: 2.65rem;
@@ -205,14 +212,17 @@
   outline-offset: -2px;
 }
 
-.settings-logout,
-.settings-confirm {
+.settings-logout.brand-card {
+  border-radius: var(--brand-card-radius);
   color: var(--settings-danger);
 }
 
-.settings-logout .settings-icon,
-.settings-dialog-actions .settings-confirm {
+.settings-logout .settings-icon {
   background: color-mix(in srgb, var(--settings-danger) 9%, var(--s1));
+}
+
+.settings-logout:active {
+  background: var(--s2);
 }
 
 .settings-version {
@@ -244,14 +254,29 @@
 .settings-dialog-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: .5rem;
 }
 
-.settings-dialog-actions button {
+.settings-dialog-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  flex: 1 1 7rem;
+  min-width: 0;
   min-height: 3rem;
   padding: .4rem .9rem;
-  border-radius: .65rem;
-  background: var(--s2);
+  border-radius: var(--brand-pill-radius);
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.settings-dialog-actions > .settings-confirm {
+  border: 1px solid color-mix(in srgb, var(--settings-danger) 45%, var(--s1));
+  background: color-mix(in srgb, var(--settings-danger) 9%, var(--s1));
+  color: var(--settings-danger);
+}
+
+.settings-dialog-actions > .settings-confirm:active:not(:disabled) {
+  background: color-mix(in srgb, var(--settings-danger) 16%, var(--s1));
 }

@@ -180,14 +180,24 @@ button:active{transform:scale(.96)}
 .startup-skeleton-subtitle{width:5.5rem;height:.65rem;--skeleton-delay:110ms}
 
 .startup-skeleton .startup-skeleton-hero{
+  display:grid;
+  place-items:center;
   height:min(36dvh,17rem);
   margin-bottom:.75rem;
   border-radius:1.75rem;
   --skeleton-delay:180ms;
 }
 
+.startup-skeleton .startup-skeleton-hero span{
+  width:min(23dvh,10.5rem);
+  aspect-ratio:1;
+  border-radius:50%;
+  background:color-mix(in srgb,var(--g) 14%,var(--s2));
+}
+
 .startup-skeleton-cards span{flex:1;height:5.4rem;border-radius:1.2rem;--skeleton-delay:260ms}
 .startup-skeleton-cards span + span{--skeleton-delay:340ms}
+.startup-skeleton-status{margin:1rem 0 0;text-align:center;color:var(--mut);font-size:.875rem}
 
 @keyframes skeleton-appear{
   from{opacity:0}
@@ -496,7 +506,6 @@ button:active{transform:scale(.96)}
 .live-viewport-card{padding:var(--brand-card-padding);margin-bottom:12px}
 .live-preview{position:relative;background:#0d1a14;border-radius:var(--brand-input-radius);padding:12px 10px 10px;overflow:hidden}
 .live-viewport-badge{position:absolute;top:10px;left:12px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);padding:3px 8px;border-radius:999px;font-size:.72rem;font-weight:900;letter-spacing:.06em;color:#fff;z-index:5}
-.live-rec-dot{width:6px;height:6px;border-radius:50%;background:#ef4444;animation:pulse-dot 1.2s infinite}
 .live-pause-btn{position:absolute;top:8px;right:10px;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;border:0;font-size:.85rem;cursor:pointer;z-index:5}
 
 /* 18 Cages Grid: 6 across, 3 rows */
@@ -544,7 +553,7 @@ button:active{transform:scale(.96)}
 @keyframes bird-pant{0%,100%{transform:scale(1)}50%{transform:scale(1.08,.92) rotate(-2deg)}}
 .cage-cell:nth-child(3n + 2) .cage-chicken{animation-delay:-420ms}
 .cage-cell:nth-child(3n + 3) .cage-chicken{animation-delay:-760ms}
-.live-viewport-card[data-paused="true"] :is(.cage-chicken,.live-rec-dot){animation-play-state:paused}
+.live-viewport-card[data-paused="true"] .cage-chicken{animation-play-state:paused}
 
 .live-movement-bar{display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);border-radius:10px;padding:6px 10px;font-size:.82rem;color:rgba(255,255,255,.9);font-weight:600}
 .live-movement-bar b{color:#34d399;margin-left:4px}

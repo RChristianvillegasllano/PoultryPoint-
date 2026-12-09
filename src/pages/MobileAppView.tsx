@@ -1,11 +1,12 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Capacitor } from '@capacitor/core'
 import type { Account } from '../data/authApi'
 import { useAuth } from '../context/useAuth'
 import { initialHouseControls } from '../data/houseResponse'
+import { minimumLoadingMs } from '../data/loading'
 import type { HouseControl, HouseControls, HouseMetric as MetricKey, HouseResponseAlert } from '../data/houseResponse'
 import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
@@ -348,11 +349,14 @@ function StartupSkeleton() {
           <span className="startup-skeleton-subtitle" />
         </div>
       </div>
-      <div className="startup-skeleton-hero" aria-hidden="true" />
+      <div className="startup-skeleton-hero" aria-hidden="true">
+        <span />
+      </div>
       <div className="startup-skeleton-cards" aria-hidden="true">
         <span />
         <span />
       </div>
+      <p className="startup-skeleton-status" role="status">Loading PoultryPoint…</p>
     </main>
   )
 }
@@ -360,14 +364,15 @@ function StartupSkeleton() {
 export default function MobileAppView() {
   const { account, restoring } = useAuth()
   const [showSplash, setShowSplash] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [showStartup, setShowStartup] = useState(true)
   const { isDarkMode, toggleTheme } = useTheme()
   const [isBigText, setIsBigText] = useState(() => localStorage.getItem('poultrypoint_text_size') === 'large')
-  const isAuthenticated = account !== null
 
   useEffect(() => {
-    if (!showSplash) return
-    // Keep the app available if the WebView skips the CSS animation.
-    const timer = window.setTimeout(() => setShowSplash(false), 1300)
+    const timer = showSplash
+      // Keep the app available if the WebView skips the CSS animation.
+      ? window.setTimeout(() => setShowSplash(false), 1300)
+      : window.setTimeout(() => setShowStartup(false), minimumLoadingMs)
     return () => clearTimeout(timer)
   }, [showSplash])
 
@@ -375,16 +380,10 @@ export default function MobileAppView() {
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       StatusBar.setOverlaysWebView({ overlay: true }).catch(() => {})
-      if (!isAuthenticated) {
-        // Dark scene with light status bar icons
-        StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
-        StatusBar.setBackgroundColor({ color: '#00000000' }).catch(() => {})
-      } else {
-        StatusBar.setStyle({ style: isDarkMode ? Style.Dark : Style.Light }).catch(() => {})
-        StatusBar.setBackgroundColor({ color: isDarkMode ? '#06110C' : '#F3F8F4' }).catch(() => {})
-      }
+      StatusBar.setStyle({ style: showSplash || isDarkMode ? Style.Dark : Style.Light }).catch(() => {})
+      StatusBar.setBackgroundColor({ color: '#00000000' }).catch(() => {})
     }
-  }, [isDarkMode, isAuthenticated])
+  }, [isDarkMode, showSplash])
 
   useEffect(() => {
     document.documentElement.classList.toggle('big', isBigText)
@@ -416,7 +415,7 @@ export default function MobileAppView() {
         </div>
       )}
       <div inert={showSplash}>
-        {restoring ? !showSplash && <StartupSkeleton /> : account ? (
+        {showStartup || restoring ? <StartupSkeleton /> : account ? (
           <MobileDashboard
             account={account}
             showAlerts={!showSplash}
@@ -505,22 +504,22 @@ function MobileDashboard({
       case 'house':
         return {
           title: H[house].name,
-          sub: 'Inside the house',
+          sub: 'Sample house readings',
         }
       case 'live':
         return {
-          title: offline ? 'House preview' : 'Live',
-          sub: offline ? 'Sample camera and sound activity' : 'See and hear your house',
+          title: 'House preview',
+          sub: 'Sample movement and sound activity',
         }
       case 'trends':
         return {
           title: 'Trends',
-          sub: 'Today so far, hour by hour',
+          sub: 'Sample hourly readings',
         }
       case 'settings':
         return { title: 'Settings' }
       case 'response':
-        return { title: 'House alerts', sub: H[house].name }
+        return { title: 'Sample house alerts', sub: H[house].name }
     }
   }
 
@@ -601,7 +600,10 @@ function MobileDashboard({
       {showHouseWarning && (
         <dialog ref={alertDialog} className="house-warning brand-card" aria-labelledby="house-alert-title"
           onClose={() => dismissAlerts(pendingAlertHouses)}>
-          <header className="house-warning-header"><PoultryLogoIcon size={56} mood="worried" /><h2 id="house-alert-title">House alerts</h2></header>
+          <header className="house-warning-header">
+            <span className="house-warning-icon"><TriangleAlert aria-hidden="true" /></span>
+            <h2 id="house-alert-title">Sample house alerts</h2>
+          </header>
           <div className="house-warning-groups">
             {pendingAlertHouses.map((target) => {
               const alerts = responseAlertsFor(target)
@@ -1109,13 +1111,13 @@ function MobileDashboard({
             <div className="live-viewport-card brand-card" data-paused={isLivePaused}>
               <div className="live-preview">
                 <div className="live-viewport-badge">
-                  {isLivePaused ? <PoultryLogoIcon size={20} mood="sleeping" /> : !offline && <span className="live-rec-dot" />}
-                  <span>{isLivePaused ? 'Paused' : offline ? 'SAMPLE' : 'LIVE'}</span>
+                  {isLivePaused && <PoultryLogoIcon size={20} mood="sleeping" />}
+                  <span>{isLivePaused ? 'Paused' : 'Sample'}</span>
                 </div>
                 <button
                   type="button"
                   className="live-pause-btn"
-                  aria-label={`${isLivePaused ? 'Play' : 'Pause'} ${offline ? 'preview' : 'stream'}`}
+                  aria-label={`${isLivePaused ? 'Play' : 'Pause'} preview`}
                   onClick={() => setIsLivePaused(!isLivePaused)}
                 >
                   {isLivePaused ? '▶' : '❚❚'}
@@ -1210,7 +1212,7 @@ function MobileDashboard({
             <div className="live-sound-card brand-card">
               <div className="live-sound-header">
                 <div>
-                  <div className="live-sound-label">SOUND IN THE HOUSE</div>
+                  <div className="live-sound-label">SAMPLE SOUND ACTIVITY</div>
                   <h3>{st(house, 'snd') || 'Calm'}</h3>
                   <small>
                     {cur(house, 'snd')} out of 100 · alert at {M.snd.hi}
@@ -1220,7 +1222,7 @@ function MobileDashboard({
                   type="button"
                   className={`live-sound-play-btn ${isPlayingSound ? 'playing' : ''}`}
                   onClick={() => setIsPlayingSound(!isPlayingSound)}
-                  aria-label={isPlayingSound ? 'Pause sound stream' : 'Play sound stream'}
+                  aria-label={isPlayingSound ? 'Pause sound visualization' : 'Play sound visualization'}
                 >
                   {isPlayingSound ? (
                     <svg viewBox="0 0 24 24" fill="currentColor">
@@ -1273,7 +1275,7 @@ function MobileDashboard({
                     onClick={() => setActiveMoment('live')}
                   >
                     <span className="moment-play-icon">▶</span>
-                    <span>{offline ? 'Sample feed' : 'Live now'}</span>
+                    <span>Sample feed</span>
                   </button>
                   <button
                     type="button"
@@ -1411,7 +1413,7 @@ function MobileDashboard({
               <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none" />
             </svg>
           </span>
-          Live
+          Preview
         </button>
 
         <button

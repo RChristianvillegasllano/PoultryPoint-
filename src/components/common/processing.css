@@ -1,0 +1,18 @@
+.processing-spinner {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: processing-spin .75s linear infinite;
+}
+
+@keyframes processing-spin {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .processing-spinner { animation: none; }
+}

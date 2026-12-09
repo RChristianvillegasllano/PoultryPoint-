@@ -1,44 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './authContextDef'
-import { accountServiceUnavailable, AuthApiError, checkAccount, forgetAccountAccess, loginAccount, logoutAccount, registerAccount, updateAccount } from '../data/authApi'
+import { accountServiceUnavailable, AuthApiError, checkAccount, fetchHardwareReading, forgetAccountAccess, loginAccount, logoutAccount, registerAccount, updateAccount } from '../data/authApi'
 import type { AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
 import { cacheDeviceAccount, clearDeviceSession, hasDeviceSession, rememberDeviceSession, restoreDeviceSession } from '../data/deviceSession'
 import type { DeviceSessionInfo } from '../data/deviceSession'
+import { withMinimumDuration } from '../data/loading'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
   const [restoring, setRestoring] = useState(hasDeviceSession)
   const [offline, setOffline] = useState(() => !navigator.onLine)
   const profileRevision = useRef(0)
+  const startupRestore = useRef<ReturnType<typeof restoreDeviceSession> | null>(null)
+  const loggingOut = useRef(false)
   const token = session?.token
   const expiresAt = session?.expires_at
 
   useEffect(() => {
-    let mounted = true
-    void restoreDeviceSession().then((saved) => {
-      if (mounted && saved) {
+    const restore = { active: true }
+    startupRestore.current ??= restoreDeviceSession()
+    void startupRestore.current.then((saved) => {
+      if (restore.active && saved) {
         setSession(saved.session)
         setOffline(saved.offline)
       }
     }).catch((error: unknown) => {
-      if (mounted && accountServiceUnavailable(error)) setOffline(true)
+      if (restore.active && accountServiceUnavailable(error)) setOffline(true)
     }).finally(() => {
-      if (mounted) setRestoring(false)
+      if (restore.active) {
+        startupRestore.current = null
+        setRestoring(false)
+      }
     })
-    return () => { mounted = false }
+    return () => { restore.active = false }
   }, [])
 
   useEffect(() => {
     const verification = { active: true, pending: false }
     const markOffline = () => setOffline(true)
     const clearSession = () => {
-      if (!verification.active) return
+      if (!verification.active || loggingOut.current) return
       if (token) forgetAccountAccess(token)
       setSession((current) => current?.token === token ? null : current)
       void clearDeviceSession().catch(() => {})
     }
     const verify = async () => {
+      if (loggingOut.current) return
       if (!navigator.onLine) { markOffline(); return }
       if (!token) { setOffline(false); return }
       if (verification.pending || document.visibilityState !== 'visible') return
@@ -47,13 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const revision = profileRevision.current
       try {
         const user = await checkAccount(token, 4000)
-        if (!verification.active || !navigator.onLine) return
+        if (!verification.active || loggingOut.current || !navigator.onLine) return
         setOffline(false)
         if (revision !== profileRevision.current) return
         setSession((current) => current?.token === token ? { ...current, user } : current)
         void cacheDeviceAccount(token, user).catch(() => {})
       } catch (error) {
-        if (!verification.active) return
+        if (!verification.active || loggingOut.current) return
         if (error instanceof AuthApiError && (error.status === 401 || error.status === 403)) {
           setOffline(!navigator.onLine)
           clearSession()
@@ -77,10 +85,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [token, expiresAt])
 
-  function logout() {
-    void clearDeviceSession().catch(() => {})
-    if (session) void logoutAccount(session.token).catch(() => {})
-    setSession(null)
+  async function logout() {
+    if (loggingOut.current) return
+    loggingOut.current = true
+    try {
+      await withMinimumDuration(() => Promise.allSettled([
+        clearDeviceSession(),
+        session ? logoutAccount(session.token, 3500) : Promise.resolve(),
+      ]))
+    } finally {
+      setSession((current) => current?.token === token ? null : current)
+      loggingOut.current = false
+    }
   }
 
   const startSession = useCallback((next: AuthSession, cached = false) => {
@@ -115,10 +131,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else await clearDeviceSession()
   }
 
+  async function checkHardwareReading() {
+    if (!session) throw new Error('Log in to check the gateway.')
+    return (await fetchHardwareReading(session.token)).reading
+  }
+
   return (
     <AuthContext.Provider value={{
       account: session?.user ?? null, restoring, offline,
-      signIn, register: registerAccount, signInWithFingerprint, startSession, saveProfile, setFingerprintSignIn, logout,
+      signIn, register: registerAccount, signInWithFingerprint, startSession, saveProfile, setFingerprintSignIn,
+      checkHardwareReading, logout,
     }}>
       {children}
     </AuthContext.Provider>

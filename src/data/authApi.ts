@@ -12,7 +12,16 @@ export interface Account {
   birthdate: string | null
   location: string | null
   farm_name: string | null
+  role?: 'user' | 'admin'
   created_at: string
+}
+
+export interface HardwareReading {
+  recorded_at: string
+  temperature: number | null
+  humidity: number | null
+  sound: number | null
+  movement: number | null
 }
 
 export interface AccountProfileInput {
@@ -43,6 +52,7 @@ interface LoginResponse extends AccessCredentials {
 const refreshPrefix = 'pp_rt_'
 const accessByRefresh = new Map<string, AccessCredentials>()
 const pendingRefresh = new Map<string, Promise<AccessCredentials>>()
+const pendingHardwareReads = new Map<string, Promise<{ reading: HardwareReading | null }>>()
 
 export function registerAccount(contact: AccountContact, profile: AccountProfileInput, password: string) {
   return request<Account>('/api/auth/register', {
@@ -91,6 +101,15 @@ export function checkAccount(credential: string, timeout?: number) {
   return withAccess(credential, (token) => request<Account>('/api/auth/me', { method: 'GET', token, timeout }), timeout)
 }
 
+export function fetchHardwareReading(credential: string) {
+  const existing = pendingHardwareReads.get(credential)
+  if (existing) return existing
+  const pending = withAccess(credential, (token) => request<{ reading: HardwareReading | null }>('/api/hardware/latest', { method: 'GET', token }))
+    .finally(() => pendingHardwareReads.delete(credential))
+  pendingHardwareReads.set(credential, pending)
+  return pending
+}
+
 export function accountServiceUnavailable(error: unknown) {
   return error instanceof AuthApiError && (error.status === 0 || error.status >= 500)
 }
@@ -104,10 +123,10 @@ export function forgetAccountAccess(credential: string) {
   pendingRefresh.delete(credential)
 }
 
-export function logoutAccount(credential: string) {
+export function logoutAccount(credential: string, timeout?: number) {
   forgetAccountAccess(credential)
   const options = credential.startsWith(refreshPrefix)
     ? { body: { refresh_token: credential } }
     : { token: credential }
-  return request<null>('/api/auth/logout', options)
+  return request<null>('/api/auth/logout', { ...options, timeout })
 }

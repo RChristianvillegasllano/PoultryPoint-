@@ -1,9 +1,9 @@
-"""Run PostgreSQL migrations using the same configuration as FastAPI."""
+"""Run PostgreSQL migrations with the schema owner's credentials."""
 
 from alembic import context
 from sqlalchemy import text
 
-from backend.database import get_database_engine
+from backend.database import create_migration_engine
 from backend.models import Base
 
 
@@ -12,9 +12,9 @@ if context.is_offline_mode():
     with context.begin_transaction():
         context.run_migrations()
 else:
-    engine = get_database_engine()
+    engine = create_migration_engine()
     if engine is None:
-        raise RuntimeError("Set DATABASE_URL or configure POSTGRES_PASSWORD in backend/.env before running migrations.")
+        raise RuntimeError("Configure DATABASE_MIGRATION_URL or local PostgreSQL credentials before migrating.")
     with engine.begin() as connection:
         # Serialize migrations if several instances start during a deployment.
         connection.execute(text("SELECT pg_advisory_xact_lock(6981958152677714681)"))

@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { Account, AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
+import type { Account, AccountContact, AccountProfileInput, AuthSession, HardwareReading } from '../data/authApi'
 import type { DeviceSessionInfo, RestoredDeviceSession } from '../data/deviceSession'
 
 interface AuthContextValue {
@@ -12,7 +12,8 @@ interface AuthContextValue {
   startSession: (session: AuthSession, offline?: boolean) => void
   saveProfile: (profile: AccountProfileInput) => Promise<void>
   setFingerprintSignIn: (enabled: boolean) => Promise<void>
-  logout: () => void
+  checkHardwareReading: () => Promise<HardwareReading | null>
+  logout: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | undefined>(undefined)
