@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Fingerprint } from 'lucide-react'
+import { ArrowLeft, Fingerprint, TriangleAlert } from 'lucide-react'
 import { PrivacyPolicyContent } from './PrivacyContent'
 import { TermsContent } from './TermsContent'
-import { PoultryLogoIcon } from '../components/common/PoultryLogo'
+import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import ProfileFields from '../components/common/ProfileFields'
 import ProcessingSpinner from '../components/common/ProcessingSpinner'
 import { nationalNumber, profileFieldErrors } from '../data/accountProfile'
@@ -438,7 +438,7 @@ export default function AuthPage() {
     <main ref={pageRef} className="auth-page" data-large-text={largeText} aria-labelledby="auth-heading">
       <div className="auth-layout" data-v={view} data-unlocked={Boolean(unlockedSession)} inert={Boolean(unlockedSession)}>
         <header className="auth-toolbar">
-          {view === 'welcome' ? <span className="auth-wordmark">PoultryPoint</span> : (
+          {view === 'welcome' ? <PoultryWordmark className="auth-wordmark" /> : (
             <button type="button" className="auth-lnk auth-back" disabled={working} onClick={() => {
               if (view === 'forgot') changeView('login')
               else if (view === 'signup' && signupStep > 1) changeSignupStep(signupStep - 1)
@@ -449,8 +449,8 @@ export default function AuthPage() {
             onClick={() => setLargeText(!largeText)}>A+</button>
         </header>
         {view === 'welcome' && (
-          <div className="auth-mascot">
-            <PoultryLogoIcon size="76%" />
+          <div className="auth-brand-mark">
+            <PoultryLogoIcon size="82%" />
           </div>
         )}
         <div className="auth-content" inert={pending} aria-busy={pending}>
@@ -483,7 +483,7 @@ export default function AuthPage() {
           )}
           {(view === 'fingerprint' || (view === 'welcome' && canUseFingerprint)) && (
             <>
-              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><PoultryLogoIcon size={30} mood="worried" />{requestError}</p>}
+              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{requestError}</p>}
               <button type="button" className="auth-btn auth-fingerprint brand-primary" disabled={working || !canUseFingerprint}
                 data-working={working}
                 onClick={() => {
@@ -499,7 +499,7 @@ export default function AuthPage() {
           )}
           {(view === 'login' || view === 'signup') && (
             <>
-              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><PoultryLogoIcon size={30} mood="worried" />{requestError}</p>}
+              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{requestError}</p>}
               {offline && !requestError && <p className="auth-connection brand-notice" role="status">Connect to log in or create an account.</p>}
               <button type="submit" form={view + '-form'} className="auth-btn brand-primary" disabled={working} data-working={working}>
                 <span aria-live="polite">

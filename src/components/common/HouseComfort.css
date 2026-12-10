@@ -1,0 +1,66 @@
+.home-comfort{
+  --home-status-color:var(--g);
+  position:relative;
+  width:min(14.5rem,calc(100% - 2.6rem));
+  margin:auto;
+}
+.home-comfort[data-alert="true"]{--home-status-color:var(--bad)}
+.home-comfort-ring{
+  display:block;
+  width:100%;
+  transform:rotate(-90deg);
+  overflow:visible;
+  filter:drop-shadow(0 0 14px var(--glow));
+}
+.home-comfort-ring circle{
+  fill:none;
+  stroke-width:12;
+  stroke-linecap:round;
+  transition:stroke-dashoffset .5s var(--app-ease);
+}
+.home-mascot{position:absolute;inset:0;display:grid;place-items:center}
+.home-chick{
+  display:block;
+  width:62%;
+  filter:drop-shadow(0 8px 10px rgb(0 0 0 / .25));
+  animation:home-chick-bob 3s ease-in-out infinite;
+}
+.home-chick[data-alert="true"]{animation:home-chick-alert .5s var(--app-ease) backwards}
+@keyframes home-chick-bob{50%{transform:translateY(-6px) rotate(-2deg)}}
+@keyframes home-chick-alert{from{transform:translateY(4px) rotate(-5deg)}}
+.home-status{
+  position:absolute;
+  z-index:1;
+  left:50%;
+  bottom:-.9rem;
+  transform:translateX(-50%);
+  border-radius:var(--brand-pill-radius);
+  background:var(--home-status-color);
+  color:var(--onG);
+  box-shadow:0 4px 14px rgb(0 0 0 / .15);
+  padding:.4rem 1.1rem;
+  font:800 1.05rem/1.4 "Bricolage Grotesque",sans-serif;
+  white-space:nowrap;
+}
+.home-reading{
+  position:absolute;
+  display:grid;
+  gap:.08rem;
+  padding:.4rem .7rem;
+  border:1px solid var(--ln);
+  border-radius:1rem;
+  background:var(--glass);
+  backdrop-filter:blur(10px);
+  box-shadow:0 10px 24px rgb(0 0 0 / .15);
+  font-size:.75rem;
+  line-height:1.2;
+  text-align:left;
+}
+.home-reading b{font-size:.9rem}
+.home-reading span{color:var(--mut);font-weight:600}
+.home-reading-temp{left:-1.8rem;top:10%}
+.home-reading-humidity{right:-1.8rem;bottom:22%}
+
+@media (prefers-reduced-motion:reduce){
+  .home-chick{animation:none}
+}

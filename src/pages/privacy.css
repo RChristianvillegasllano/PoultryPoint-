@@ -27,18 +27,18 @@
   display: inline-block;
   margin: 0 0 0.85rem;
   padding: 0.25rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--lp-radius, 999px);
   border: 1px solid var(--pp-line);
   background: var(--pp-card);
   color: var(--pp-accent);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--lp-small, .82rem);
+  font-weight: var(--lp-weight, 700);
   letter-spacing: 0.01em;
 }
 
 .pp h2 {
-  margin: 1.75rem 0 0.55rem;
-  font-size: 1.35rem;
+  margin: var(--lp-space-xl, 1.75rem) 0 var(--lp-space-sm, .55rem);
+  font-size: var(--lp-subheading, 1.35rem);
   color: var(--pp-ink);
 }
 
@@ -62,12 +62,12 @@
 
 .pp li strong,
 .pp p strong {
-  font-weight: 700;
+  font-weight: var(--lp-weight, 700);
 }
 
 .pp a {
   color: var(--pp-accent);
-  font-weight: 700;
+  font-weight: var(--lp-weight, 700);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -84,17 +84,17 @@
 .pp-toc a {
   display: inline-block;
   padding: 0.3rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--lp-radius, 999px);
   border: 1px solid var(--pp-line);
   background: var(--pp-card);
   text-decoration: none;
-  font-size: 0.84rem;
+  font-size: var(--lp-small, .84rem);
 }
 
 .pp-card {
   margin-top: 1.5rem;
-  padding: 1rem 1.1rem;
-  border-radius: 1.1rem;
+  padding: var(--lp-space-lg, 1rem) var(--lp-space-lg, 1.1rem);
+  border-radius: var(--lp-radius, 1.1rem);
   border: 1px solid var(--pp-line);
   background: var(--pp-card);
 }
@@ -140,19 +140,41 @@
 .privacy-sheet-document { padding: var(--brand-card-padding); }
 
 .lp-policy {
-  padding: 1.5rem 0 3rem;
+  padding-block: var(--lp-section-space);
 }
 
-.lp-policy-title {
-  font-size: clamp(2.1rem, 5vw, 3.4rem);
-  line-height: 1.05;
-  margin: 0.35rem 0 0.6rem;
+.lp-policy .lp-policy-title {
+  font-size: var(--lp-display);
+  line-height: 1;
+  margin-bottom: var(--lp-space-lg);
 }
 
-.lp-footer a {
-  color: var(--g-lp);
-  font-weight: 700;
+.lp-policy .pp { max-width: 70ch; font-weight: 400; }
+.lp-policy .pp-updated {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mut-lp);
 }
+.lp-policy .pp-toc {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 var(--lp-space-md);
+  padding: 0;
+  margin-block: var(--lp-space-lg);
+}
+.lp-policy .pp-toc li { margin: 0; }
+.lp-policy .pp-toc a {
+  display: flex;
+  align-items: center;
+  min-height: var(--lp-target);
+  border: 0;
+  border-bottom: 1px solid var(--pp-line);
+  padding-inline: var(--lp-space-sm);
+  background: transparent;
+}
+.lp-policy .pp-toc a:hover { background: var(--s2-lp); }
+.lp-policy [id] { scroll-margin-top: var(--lp-scroll-offset); }
 
 .auth-policy-link {
   color: var(--auth-g);

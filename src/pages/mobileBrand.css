@@ -10,9 +10,7 @@
   --brand-input-text: var(--ink);
   --brand-input-icon: var(--g);
   --brand-input-focus: var(--brand-focus);
-  --brand-card-radius: 1.25rem;
   --brand-input-radius: .75rem;
-  --brand-pill-radius: 999px;
   --brand-gutter: 16px;
   --brand-card-padding: 16px;
   --brand-backdrop: rgb(3 13 8 / .55);
@@ -128,12 +126,14 @@ button:is(.brand-primary,.brand-secondary) > svg {
   align-items: center;
   gap: .55rem;
   padding: .55rem .7rem;
-  border-inline-start: 3px solid var(--brand-focus);
+  border: 1px solid var(--ln);
+  background: var(--s2);
   border-radius: var(--brand-input-radius);
 }
 
 .brand-notice[data-tone="alert"] {
-  border-inline-start-color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 35%, var(--ln));
+  background: color-mix(in srgb, var(--bad) 7%, var(--s1));
 }
 
 .brand-notice > svg { flex: none; }

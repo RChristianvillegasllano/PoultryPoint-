@@ -280,53 +280,41 @@ button {
   display: grid;
   place-items: center;
   margin-bottom: 16px;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .logo:hover {
   transform: scale(1.08);
-  filter: drop-shadow(0 4px 12px rgba(61, 220, 132, 0.35));
 }
 
-/* PoultryPoint Official Wordmark & Brand */
+/* Listening House brand palette */
+.pp-logo,
+.pp-wordmark {
+  --pp-forest: #174738;
+  --pp-copper: #a54f27;
+}
+
+:root[data-theme="dark"] .pp-logo.auto,
+:root[data-theme="dark"] .pp-wordmark.auto,
+.pp-logo.dark,
+.pp-wordmark.dark {
+  --pp-forest: #faf6ec;
+  --pp-copper: #f0af77;
+}
+
+.pp-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
 .pp-wordmark {
   font-family: "Bricolage Grotesque", system-ui, sans-serif;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.045em;
   white-space: nowrap;
   font-size: 1.35rem;
   line-height: 1;
-  color: var(--ink);
-}
-
-.pp-wordmark-poultry {
-  color: var(--ink);
-}
-
-.pp-wordmark-point {
-  font-style: normal;
-  background: linear-gradient(100deg, #12A15F, #F29D00);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-:root[data-theme="dark"] .pp-wordmark-point,
-.pp-wordmark.dark .pp-wordmark-point {
-  background: linear-gradient(100deg, #3DDC84, #FFB82E);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-:root[data-theme="dark"] .pp-wordmark-poultry,
-.pp-wordmark.dark .pp-wordmark-poultry {
-  color: #fff;
-}
-
-@keyframes poultryFloat {
-  50% {
-    transform: translateY(-8px) rotate(-1.5deg);
-  }
+  color: var(--pp-forest);
 }
 
 .nav {

@@ -1,0 +1,37 @@
+:root, .lp-page {
+  --bg:#F3F8F4;
+  --s1:#FFFFFF;
+  --s2:#EAF3ED;
+  --ink:#0C2118;
+  --mut:#4F685C;
+  --ln:rgba(12,33,24,.13);
+  --g:#087447;
+  --attention:#A6493D;
+  --bad:#B73729;
+  --temperature:#11786c;
+  --blue:#2F8FE0;
+  --vio:#7A54E0;
+  --glow:rgba(18,161,95,.24);
+  --glass:rgba(255,255,255,.92);
+  --onG:#fff;
+  --brand-pill-radius: 999px;
+  --brand-card-radius: 1.25rem;
+}
+
+:root[data-theme="dark"], :root[data-theme="dark"] .lp-page {
+  --bg:#06110C;
+  --s1:#0D1B14;
+  --s2:#13261C;
+  --ink:#EAF5EE;
+  --mut:#93AEA0;
+  --ln:rgba(255,255,255,.1);
+  --g:#3DDC84;
+  --attention:#FFA392;
+  --bad:#FF6B5A;
+  --temperature:#65D7C4;
+  --blue:#5BA9EE;
+  --vio:#A98BFF;
+  --glow:rgba(61,220,132,.26);
+  --glass:rgba(13,27,20,.84);
+  --onG:#04170D;
+}

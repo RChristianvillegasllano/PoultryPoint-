@@ -1,6 +1,7 @@
+import HouseComfort from '../components/common/HouseComfort'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import { ArrowLeft, ArrowRight, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Pause, TriangleAlert } from 'lucide-react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Capacitor } from '@capacitor/core'
 import type { Account } from '../data/authApi'
@@ -263,53 +264,6 @@ function HousePicker({ house, onSelect }: { house: HouseKey; onSelect: (house: H
   )
 }
 
-function ChickSvg({ bad }: { bad: boolean }) {
-  return (
-    <svg className="home-chick" data-alert={bad} viewBox="0 0 200 200" aria-hidden="true">
-      <ellipse cx="102" cy="190" rx="50" ry="7" fill="#000" opacity="0.18" />
-      <path
-        d="M50 122c0-38 22-66 52-66s52 28 52 66c0 32-22 54-52 54s-52-22-52-54z"
-        fill="#FFF3DC"
-        stroke="#E0CFAE"
-        strokeWidth="3"
-      />
-      <path d="M74 66c-8-14 0-26 12-18 0-14 18-16 20-2 12-8 22 2 14 16z" fill="#F0442C" />
-      <path
-        d="M52 128c-14 6-14 28 6 34 10-6 14-24-6-34zM152 128c14 6 14 28-6 34-10-6-14-24 6-34z"
-        fill="#F3DFBA"
-        stroke="#E0CFAE"
-        strokeWidth="2"
-      />
-      <circle cx="76" cy="112" r="8" fill="#FF8F7E" opacity="0.65" />
-      <circle cx="128" cy="112" r="8" fill="#FF8F7E" opacity="0.65" />
-      <path d="M94 102h16l-8 12z" fill="#F7A823" />
-      <path
-        d="M84 176v10M120 176v10M78 188h12M114 188h12"
-        stroke="#F7A823"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-      />
-      {bad ? (
-        <>
-          <circle cx="84" cy="92" r="5" fill="#2A1A0E" />
-          <circle cx="120" cy="92" r="5" fill="#2A1A0E" />
-          <path d="M73 80l16 5M131 80l-16 5" stroke="#2A1A0E" strokeWidth="3.5" strokeLinecap="round" />
-          <ellipse cx="102" cy="123" rx="6" ry="7" fill="#B83A22" />
-          <path d="M150 60c-8 12-8 21 0 21s8-9 0-21z" fill="#5BB5F0" />
-        </>
-      ) : (
-        <>
-          <circle cx="84" cy="90" r="6" fill="#2A1A0E" />
-          <circle cx="120" cy="90" r="6" fill="#2A1A0E" />
-          <circle cx="86" cy="88" r="2" fill="#fff" />
-          <circle cx="122" cy="88" r="2" fill="#fff" />
-          <path d="M94 121q8 8 16 0" stroke="#7A3B00" strokeWidth="3" fill="none" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 function MetricIcon({ k }: { k: MetricKey }) {
   if (k === 'temp') {
     return (
@@ -403,14 +357,12 @@ export default function MobileAppView() {
         >
           <div className="app-splash-content">
             <div className="app-splash-logo-wrap" aria-hidden="true">
-              <span className="app-splash-orbit" />
-              <span className="app-splash-orbit app-splash-orbit-outer" />
-              <PoultryLogoIcon size={104} />
+              <PoultryLogoIcon size={132} themeMode="dark" />
             </div>
             <div className="app-splash-brand">
               <PoultryWordmark themeMode="dark" className="app-splash-wordmark" />
             </div>
-            <p className="app-splash-tagline">Flock health &amp; comfort monitoring</p>
+            <p className="app-splash-tagline">Poultry house monitoring</p>
           </div>
         </div>
       )}
@@ -635,9 +587,16 @@ function MobileDashboard({
       )}
 
       <div className="scroll" ref={scrollRef}>
-        {/* Header (clean title and subtitle, logo removed to give way for camera notch) */}
         <div className={tab === 'settings' ? 'hd settings-header' : 'hd'}>
-          <div className={tab === 'settings' ? 'settings-title' : undefined}>
+          {tab === 'home' ? (
+            <div className="mobile-app-brand">
+              <PoultryLogoIcon size={38} />
+              <div className="mobile-brand-copy">
+                <h1 className="mobile-brand-title"><PoultryWordmark /></h1>
+                {hd.sub && <small>{hd.sub}</small>}
+              </div>
+            </div>
+          ) : <div className={tab === 'settings' ? 'settings-title' : undefined}>
             {tab === 'settings' ? (
               <>
                 <button type="button" className="brand-back" aria-label="Back to Home" onClick={() => setTab('home')}>
@@ -647,7 +606,7 @@ function MobileDashboard({
               </>
             ) : <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{hd.title}</h1>}
             {hd.sub && <small>{hd.sub}</small>}
-          </div>
+          </div>}
           {tab !== 'settings' && <button
             type="button"
             className="th"
@@ -695,25 +654,13 @@ function MobileDashboard({
                   : `Cluck cluck! All is well in ${hData.name}.`}
               </div>
 
-              <div className="home-comfort" data-alert={isHouseBad}>
-                <svg className="home-comfort-ring" viewBox="0 0 220 220" aria-hidden="true">
-                  <circle cx="110" cy="110" r="100" stroke="var(--ln)" />
-                  <circle cx="110" cy="110" r="100" stroke="var(--home-status-color)"
-                    pathLength="100" strokeDasharray="100" strokeDashoffset={isHouseBad ? 35 : 0} />
-                </svg>
-                <div className="home-mascot"><ChickSvg bad={isHouseBad} /></div>
-                <div className="home-status">{isHouseBad ? 'Needs attention' : 'Optimal'}</div>
-                <div className="home-reading home-reading-temp">
-                  <span className="sr-only">Temperature</span>
-                  <b>{val(house, 'temp')}</b>
-                  <span>{st(house, 'temp') || M.temp.ok}</span>
-                </div>
-                <div className="home-reading home-reading-humidity">
-                  <span className="sr-only">Humidity</span>
-                  <b>{val(house, 'hum')}</b>
-                  <span>{st(house, 'hum') || M.hum.ok}</span>
-                </div>
-              </div>
+              <HouseComfort
+                bad={isHouseBad}
+                temperature={val(house, 'temp')}
+                temperatureLabel={st(house, 'temp') || M.temp.ok}
+                humidity={val(house, 'hum')}
+                humidityLabel={st(house, 'hum') || M.hum.ok}
+              />
 
               <h2 className={`hl ${isHouseBad ? 'bad' : ''}`}>
                 {isHouseBad
@@ -1111,7 +1058,7 @@ function MobileDashboard({
             <div className="live-viewport-card brand-card" data-paused={isLivePaused}>
               <div className="live-preview">
                 <div className="live-viewport-badge">
-                  {isLivePaused && <PoultryLogoIcon size={20} mood="sleeping" />}
+                  {isLivePaused && <Pause size={20} aria-hidden="true" />}
                   <span>{isLivePaused ? 'Paused' : 'Sample'}</span>
                 </div>
                 <button

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">PoultryPoint Flock Relay concept</title>
+  <path fill="#174738" fill-rule="evenodd" d="M21 83c18 17 39 29 61 34 23 5 42-8 43-32 1-16 10-29 22-35V34c9 1 15 6 17 13 11 1 20 8 24 18l17 11-17 9-3 18c-7 48-40 82-91 84-40 2-69-19-81-52 9 4 19 6 29 6-15-13-23-32-21-58Zm137-17a6 6 0 1 0 12 0 6 6 0 0 0-12 0Z"/>
+  <path fill="#D6A25E" d="M48 140c19 5 35 4 51-1 12-4 22-11 30-20-2 19-16 37-37 43-17 4-33-3-44-22Z"/>
+  <path d="M218 62c8 8 8 20 0 28m14-41c16 15 16 39 0 54" fill="none" stroke="#A54F27" stroke-width="7" stroke-linecap="round"/>
+  <path fill="#174738" d="m110 184-5 21h23l-5 9H87l7-28Z"/>
+</svg>

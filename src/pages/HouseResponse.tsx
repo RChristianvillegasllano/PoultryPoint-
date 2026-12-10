@@ -1,5 +1,4 @@
-import { ArrowLeft, Fan, Lightbulb, Wind } from 'lucide-react'
-import { PoultryLogoIcon } from '../components/common/PoultryLogo'
+import { ArrowLeft, Fan, Lightbulb, TriangleAlert, Wind } from 'lucide-react'
 import type { HouseControl, HouseControls, HouseResponseAlert } from '../data/houseResponse'
 import './houseResponse.css'
 
@@ -39,7 +38,7 @@ export default function HouseResponse({
         <ArrowLeft aria-hidden="true" /> Back
       </button>
       <section className="response-alerts brand-card" aria-labelledby="response-alert-heading">
-        <h2 id="response-alert-heading"><PoultryLogoIcon size={45} mood="worried" /> Active alerts</h2>
+        <h2 id="response-alert-heading"><TriangleAlert size={22} aria-hidden="true" /> Active alerts</h2>
         <HouseAlertReadings alerts={alerts} />
       </section>
 

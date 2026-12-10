@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.poultrypoint.monitoring',
-  appName: 'Poultry Monitoring',
+  appName: 'PoultryPoint',
   webDir: 'dist-android',
   android: {
     // Capacitor bridge logs can include request bodies and native session data.

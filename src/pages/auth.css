@@ -21,7 +21,7 @@
   width: min(100%, 30rem);
   min-height: 100%;
   margin-inline: auto;
-  padding: calc(clamp(1rem, 7dvh, 3.75rem) + env(safe-area-inset-top, 0px))
+  padding: calc(clamp(1rem, 4dvh, 2.75rem) + env(safe-area-inset-top, 0px))
     max(clamp(1rem, 6.67vw, 1.625rem), env(safe-area-inset-right, 0px))
     calc(2rem + env(safe-area-inset-bottom, 0px))
     max(clamp(1rem, 6.67vw, 1.625rem), env(safe-area-inset-left, 0px));
@@ -43,10 +43,7 @@
 }
 
 .auth-wordmark {
-  color: var(--g);
-  font-family: "Bricolage Grotesque", "DM Sans", system-ui, sans-serif;
-  font-size: 1.4em;
-  font-weight: 800;
+  font-size: 1.35em;
 }
 
 .auth-back {
@@ -74,20 +71,21 @@
   box-shadow: inset 0 0 0 1px var(--ln);
 }
 
-.auth-mascot {
+.auth-brand-mark {
   display: grid;
   place-items: center;
   flex: none;
-  width: min(100%, clamp(8rem, 26dvh, 13.75rem));
+  width: min(100%, clamp(7.5rem, 24dvh, 12rem));
   aspect-ratio: 1;
-  margin: clamp(.75rem, 3dvh, 1.5rem) auto 0;
-  border-radius: 50% 50% 1.75rem 1.75rem;
-  background: var(--s1);
+  margin: clamp(.85rem, 5dvh, 2.5rem) auto 0;
+  border: 1px solid var(--ln);
+  border-radius: 1rem;
+  background: var(--s2);
 }
 
 .auth-layout[data-v="welcome"] .auth-content {
   margin-block-start: auto;
-  padding-block-start: 2rem;
+  padding-block-start: clamp(1.5rem, 4dvh, 2.25rem);
 }
 
 .auth-content h1 {

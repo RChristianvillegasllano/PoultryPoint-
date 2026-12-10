@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, Fingerprint, LogOut, Moon, Pencil, Shield, Type, Wifi, WifiOff } from 'lucide-react'
+import { ChevronRight, Fingerprint, LogOut, Moon, Pencil, Shield, TriangleAlert, Type, Wifi, WifiOff } from 'lucide-react'
 import type { Account } from '../data/authApi'
 import { useAuth } from '../context/useAuth'
 import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../data/deviceSession'
@@ -123,7 +123,7 @@ export default function MobileSettings({
             </button>
           </div>
           {fingerprintError && <p className="settings-profile-status brand-notice" data-tone="alert" role="alert">
-            <PoultryLogoIcon size={30} mood="worried" />{fingerprintError}
+            <TriangleAlert size={20} aria-hidden="true" />{fingerprintError}
           </p>}
         </section>
       )}

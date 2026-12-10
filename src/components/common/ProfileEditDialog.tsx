@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, CalendarDays } from 'lucide-react'
+import { ArrowLeft, CalendarDays, TriangleAlert } from 'lucide-react'
 import type { Account, AccountProfileInput } from '../../data/authApi'
 import { profileFieldErrors } from '../../data/accountProfile'
 import { withMinimumDuration } from '../../data/loading'
 import { ProfileField } from './ProfileFields'
-import { PoultryLogoIcon } from './PoultryLogo'
 import ProcessingSpinner from './ProcessingSpinner'
 
 const prefix = 'edit-profile'
@@ -192,7 +191,7 @@ export default function ProfileEditDialog({
         </div>
         <div className="profile-dialog-footer">
           {requestError && <p className="profile-field-error profile-save-error brand-notice" data-tone="alert" role="alert">
-            <PoultryLogoIcon size={30} mood="worried" />{requestError}
+            <TriangleAlert size={20} aria-hidden="true" />{requestError}
           </p>}
           <div className="profile-dialog-actions">
             <button type="submit" className="brand-primary profile-save-button" disabled={busy || !changed} data-working={busy}>
