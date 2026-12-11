@@ -120,6 +120,21 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
         self.assertEqual(user["role"], "user")
         return signup, user
 
+    async def test_signup_farm_profile_survives_older_profile_update(self):
+        details = {"full_name": "Test Farmer", "location": "Home address", "birthdate": "2000-01-01"}
+        farm = {"farm_address": "Farm road", "house_count": 2, "cage_count": 0, "preferred_language": "Filipino"}
+        signup = {**details, **farm, "email": "farm-profile@example.net", "password": token_urlsafe(18)}
+        status, user, _ = await request("POST", "/api/auth/register", signup)
+        self.assertEqual(status, 201)
+        self.assertEqual({key: user[key] for key in farm}, farm)
+        session = await self.sign_in(signup)
+        status, updated, _ = await request("PUT", "/api/auth/me", details, session["access_token"])
+        self.assertEqual(status, 200)
+        self.assertEqual({key: updated[key] for key in farm}, farm)
+        for invalid in (-1, 1.5):
+            status, _, _ = await request("PUT", "/api/auth/me", {**details, "house_count": invalid}, session["access_token"])
+            self.assertEqual(status, 422)
+
     async def sign_in(self, signup):
         status, session, headers = await request("POST", "/api/auth/login", {
             "email": signup["email"], "password": signup["password"],

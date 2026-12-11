@@ -21,7 +21,7 @@ type Contact = { mode: ContactMode; phone: string; email: string }
 type LegalDocument = 'terms' | 'privacy'
 
 const emptyContact: Contact = { mode: 'phone', phone: '', email: '' }
-const emptyProfile: AccountProfileInput = { full_name: '', birthdate: '', location: '', farm_name: '' }
+const emptyProfile: AccountProfileInput = { full_name: '', birthdate: '', location: '', farm_name: '', farm_address: '', house_count: '', cage_count: '', preferred_language: '' }
 const signupTitles = ['Create your account', 'Profile details', 'Make a password']
 
 function accountContact(contact: Contact): AccountContact {
@@ -378,7 +378,7 @@ export default function AuthPage() {
             onChange={updateField('signup-name', (full_name: string) => {
               setSignupProfile((previous) => ({ ...previous, full_name }))
             })}
-            autoComplete="name" placeholder="Marlon Santos" error={errors['signup-name']} />
+            autoComplete="name" placeholder="Enter your full name" error={errors['signup-name']} />
           <ContactField id="signup-contact" contact={signupContact}
             onChange={updateField('signup-contact', setSignupContact)} error={errors['signup-contact']} />
         </>

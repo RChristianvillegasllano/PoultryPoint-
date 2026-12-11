@@ -72,65 +72,61 @@
 }
 
 .house-warning.brand-card {
-  --house-warning-color: color-mix(in srgb, var(--bad) 75%, var(--ink));
-  --house-warning-border: color-mix(in srgb, var(--bad) 30%, var(--s1));
-  --house-warning-surface: color-mix(in srgb, var(--bad-bg) 55%, var(--s1));
-  width: min(26rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 3rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  padding: 1.15rem;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  padding: 0;
   margin: auto;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-color: var(--house-warning-border);
-  border-inline-start: 3px solid var(--bad);
-  background: var(--bad-bg);
+  overflow: hidden;
   color: var(--ink);
-  box-shadow: 0 20px 50px rgb(48 4 2 / 50%);
+  background: var(--s1);
+  box-shadow: 0 18px 56px rgb(0 0 0 / .24);
 }
 
-.house-warning::backdrop { background: rgb(34 9 7 / .6); }
-
-.house-warning[open] { animation: house-warning-in 280ms cubic-bezier(.18,.8,.22,1) backwards; }
-.house-warning[open]::backdrop { animation: house-warning-backdrop-in 220ms ease-out backwards; }
-
-@keyframes house-warning-in {
-  from { opacity: .4; transform: translateY(1.1rem) scale(.98); }
+.house-warning[open] {
+  display: flex;
+  flex-direction: column;
 }
-
-@keyframes house-warning-backdrop-in {
-  from { opacity: 0; }
-}
+.house-warning::backdrop { background: var(--brand-backdrop); }
 
 .house-warning-header {
   display: flex;
   align-items: center;
-  gap: .65rem;
-  margin-bottom: .85rem;
-  color: var(--house-warning-color);
+  gap: .75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--ln);
 }
-
 .house-warning-icon {
   display: grid;
   place-items: center;
   flex: none;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: var(--brand-input-radius);
-  background: color-mix(in srgb, var(--bad) 16%, var(--bad-bg));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bad) 12%, var(--s1));
+  color: var(--bad);
 }
-
 .house-warning-icon svg { width: 1.4rem; height: 1.4rem; }
-.house-warning h2 { margin: 0; font-size: 1.35rem; }
+.house-warning h2 { margin: 0; font-size: 1.35rem; line-height: 1.15; }
+.house-warning-header p { margin: .2rem 0 0; font-size: .875rem; color: var(--mut); }
 
-.house-warning-groups { display: grid; gap: .75rem; }
-
-.house-warning .house-warning-group {
-  padding: .8rem;
-  border-color: var(--house-warning-border);
-  background: var(--house-warning-surface);
+.house-warning-groups { overflow-y: auto; overscroll-behavior: contain; }
+.house-warning-group { padding: 1rem 1.25rem; }
+.house-warning-group + .house-warning-group { border-top: 1px solid var(--ln); }
+.house-warning-group h3 { margin: 0; font-size: 1.15rem; }
+.house-warning-readings { margin: .6rem 0 .9rem; }
+.house-warning-readings > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding: .65rem 0;
+  border-bottom: 1px solid var(--ln);
 }
-
-.house-warning-group h3 { margin: 0; font-size: 1.04rem; }
+.house-warning-readings dt { font-size: .9rem; font-weight: 600; }
+.house-warning-readings dd { display: grid; margin: 0 0 0 auto; text-align: end; }
+.house-warning-readings strong { color: var(--bad); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.house-warning-readings small { color: var(--mut); font-size: .8rem; }
 
 .house-warning .house-warning-open,
 .house-warning .house-warning-dismiss {
@@ -138,29 +134,17 @@
   align-items: center;
   justify-content: center;
   gap: .5rem;
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
   width: 100%;
-  min-height: 3rem;
-  padding: .45rem .65rem;
-  margin-top: .65rem;
-  cursor: pointer;
 }
+.house-warning form { padding: .5rem 1.25rem; border-top: 1px solid var(--ln); }
+.house-warning .house-warning-dismiss { color: var(--mut); background: transparent; border-color: transparent; }
 
-.house-warning .house-warning-open {
-  background: var(--house-warning-color);
-  color: var(--bg);
-  box-shadow: none;
+@media (prefers-reduced-motion: no-preference) {
+  .house-warning[open] { animation: house-warning-in 200ms cubic-bezier(.18,.8,.22,1); }
 }
-
-.house-warning .house-warning-dismiss {
-  border-color: var(--house-warning-border);
-  background: var(--house-warning-surface);
-  color: var(--house-warning-color);
-}
-
-.house-warning button:focus-visible {
-  outline: 2px solid var(--house-warning-color);
-  outline-offset: 3px;
-}
+@keyframes house-warning-in { from { opacity: .5; transform: translateY(.5rem); } }
 
 .response-equipment p {
   margin: .2rem 0 .65rem;

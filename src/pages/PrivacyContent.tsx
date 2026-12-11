@@ -28,8 +28,8 @@ export function PrivacyPolicyContent() {
         <li><strong>Your name</strong></li>
         <li><strong>A Philippine mobile number or an email address</strong>, used to sign in and to send a reset message if you forget your password</li>
         <li><strong>A password</strong></li>
-        <li><strong>Your birthdate</strong> and the <strong>location</strong> you enter</li>
-        <li><strong>Your farm name</strong>, if you choose to provide it</li>
+        <li><strong>Your birthdate</strong> and your <strong>home address</strong></li>
+        <li>Your farm name and address, number of houses and cages, and preferred language, if you enter them</li>
         <li>Your confirmation that you agree to the Terms of Service and this Privacy Policy</li>
       </ul>
       <p>

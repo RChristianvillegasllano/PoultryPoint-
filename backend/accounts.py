@@ -69,6 +69,11 @@ class ProfileDetails(BaseModel):
     location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     farm_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)] | None = None
 
+    farm_address: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] | None = None
+    preferred_language: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    house_count: int | None = Field(default=None, strict=True, ge=0, le=2147483647)
+    cage_count: int | None = Field(default=None, strict=True, ge=0, le=2147483647)
+
     @field_validator("birthdate")
     @classmethod
     def check_birthdate(cls, value: date | None) -> date | None:
@@ -76,9 +81,9 @@ class ProfileDetails(BaseModel):
             raise ValueError("Birthdate cannot be in the future.")
         return value
 
-    @field_validator("farm_name")
+    @field_validator("farm_name", "farm_address", "preferred_language")
     @classmethod
-    def normalize_farm_name(cls, value: str | None) -> str | None:
+    def normalize_optional_text(cls, value: str | None) -> str | None:
         return value or None
 
 
@@ -109,6 +114,10 @@ class RegisteredUser(BaseModel):
     birthdate: date | None
     location: str | None
     farm_name: str | None
+    farm_address: str | None
+    house_count: int | None
+    cage_count: int | None
+    preferred_language: str | None
     email: str | None
     phone_number: str | None
     role: AccountRole
@@ -224,6 +233,10 @@ def register_account(registration: RegistrationRequest, engine: Annotated[Engine
         birthdate=registration.birthdate,
         location=registration.location,
         farm_name=registration.farm_name,
+        farm_address=registration.farm_address,
+        house_count=registration.house_count,
+        cage_count=registration.cage_count,
+        preferred_language=registration.preferred_language,
         email=registration.email,
         phone_number=registration.phone_number,
         password_hash=password_hasher.hash(registration.password.get_secret_value()),
@@ -326,6 +339,9 @@ def update_account(
             user.birthdate = details.birthdate
             user.location = details.location
             user.farm_name = details.farm_name
+            for field in ("farm_address", "house_count", "cage_count", "preferred_language"):
+                if field in details.model_fields_set:
+                    setattr(user, field, getattr(details, field))
             response.headers["Cache-Control"] = "no-store"
             return RegisteredUser.model_validate(user)
     except OperationalError as error:

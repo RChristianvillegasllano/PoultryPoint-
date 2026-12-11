@@ -30,6 +30,12 @@ export function profileFieldErrors(prefix: string, details: AccountProfileInput,
       errors[prefix + '-birthdate'] = 'Birthdate must be today or earlier.'
     }
   }
-  if (!details.location.trim()) errors[prefix + '-location'] = 'Enter your city or municipality.'
+  if (!details.location.trim()) errors[prefix + '-location'] = 'Enter your home address.'
+  for (const field of ['house_count', 'cage_count'] as const) {
+    const value = details[field]
+    if (value && (!/^\d+$/.test(value) || Number(value) > 2147483647)) {
+      errors[prefix + '-' + field] = 'Enter a whole number from 0 to 2,147,483,647.'
+    }
+  }
   return errors
 }

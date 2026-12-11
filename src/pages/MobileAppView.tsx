@@ -13,7 +13,7 @@ import type { HouseControl, HouseControls, HouseMetric as MetricKey, HouseRespon
 import { useTheme } from '../context/useTheme'
 import { PoultryLogoIcon, PoultryWordmark } from '../components/common/PoultryLogo'
 import AuthPage from './AuthPage'
-import HouseResponse, { HouseAlertReadings } from './HouseResponse'
+import HouseResponse from './HouseResponse'
 import MobileSettings from './MobileSettings'
 import { PrivacySheet } from './PrivacyContent'
 import './mobile.css'
@@ -467,7 +467,7 @@ function MobileDashboard({
       case 'settings':
         return { title: 'Settings' }
       case 'response':
-        return { title: 'Sample house alerts', sub: H[house].name }
+        return { title: 'House alerts', sub: H[house].name }
     }
   }
 
@@ -539,15 +539,28 @@ function MobileDashboard({
           onClose={() => dismissAlerts(pendingAlertHouses)}>
           <header className="house-warning-header">
             <span className="house-warning-icon"><TriangleAlert aria-hidden="true" /></span>
-            <h2 id="house-alert-title">Sample house alerts</h2>
+            <div>
+              <h2 id="house-alert-title">House alerts</h2>
+              <p>{pendingAlertHouses.length === 1 ? '1 house needs attention' : `${pendingAlertHouses.length} houses need attention`}</p>
+            </div>
           </header>
           <div className="house-warning-groups">
             {pendingAlertHouses.map((target) => {
               const alerts = responseAlertsFor(target)
               return (
-                <section key={target} className="house-warning-group brand-inset" aria-labelledby={`house-alert-${target}`}>
+                <section key={target} className="house-warning-group" aria-labelledby={`house-alert-${target}`}>
                   <h3 id={`house-alert-${target}`}>{H[target].name}</h3>
-                  <HouseAlertReadings alerts={alerts} />
+                  <dl className="house-warning-readings">
+                    {alerts.map(({ metric, label, reading, outside, limit, unit }) => (
+                      <div key={metric}>
+                        <dt>{label}</dt>
+                        <dd>
+                          <strong>{reading}{unit}</strong>
+                          <small>Alert {outside} {limit}{unit}</small>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
                   <button type="button" className="house-warning-open brand-primary"
                     aria-label={`See house details for ${H[target].name}`}
                     onClick={() => openHouseActions(target, pendingAlertHouses)}>

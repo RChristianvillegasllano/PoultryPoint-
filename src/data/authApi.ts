@@ -12,6 +12,10 @@ export interface Account {
   birthdate: string | null
   location: string | null
   farm_name: string | null
+  farm_address?: string | null
+  house_count?: number | null
+  cage_count?: number | null
+  preferred_language?: string | null
   role?: 'user' | 'admin'
   created_at: string
 }
@@ -29,6 +33,10 @@ export interface AccountProfileInput {
   birthdate: string
   location: string
   farm_name: string
+  farm_address: string
+  house_count: string
+  cage_count: string
+  preferred_language: string
 }
 
 export interface AuthSession {
@@ -54,9 +62,17 @@ const accessByRefresh = new Map<string, AccessCredentials>()
 const pendingRefresh = new Map<string, Promise<AccessCredentials>>()
 const pendingHardwareReads = new Map<string, Promise<{ reading: HardwareReading | null }>>()
 
+function profilePayload(profile: AccountProfileInput) {
+  return {
+    ...profile,
+    house_count: profile.house_count ? Number(profile.house_count) : null,
+    cage_count: profile.cage_count ? Number(profile.cage_count) : null,
+  }
+}
+
 export function registerAccount(contact: AccountContact, profile: AccountProfileInput, password: string) {
   return request<Account>('/api/auth/register', {
-    body: { ...contact, ...profile, password },
+    body: { ...contact, ...profilePayload(profile), password },
   })
 }
 
@@ -115,7 +131,7 @@ export function accountServiceUnavailable(error: unknown) {
 }
 
 export function updateAccount(credential: string, profile: AccountProfileInput) {
-  return withAccess(credential, (token) => request<Account>('/api/auth/me', { method: 'PUT', token, body: profile }))
+  return withAccess(credential, (token) => request<Account>('/api/auth/me', { method: 'PUT', token, body: profilePayload(profile) }))
 }
 
 export function forgetAccountAccess(credential: string) {

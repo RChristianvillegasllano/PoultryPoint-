@@ -56,6 +56,10 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(150))
     birthdate: Mapped[date | None] = mapped_column(Date)
     location: Mapped[str | None] = mapped_column(String(150))
+    farm_address: Mapped[str | None] = mapped_column(String(250))
+    preferred_language: Mapped[str | None] = mapped_column(String(80))
+    house_count: Mapped[int | None]
+    cage_count: Mapped[int | None]
     farm_name: Mapped[str | None] = mapped_column(String(150))
     email: Mapped[str | None] = mapped_column(String(254))
     phone_number: Mapped[str | None] = mapped_column(String(13))

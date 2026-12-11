@@ -20,6 +20,10 @@ function profileDetails(account: Account): AccountProfileInput {
     birthdate: account.birthdate ?? '',
     location: account.location ?? '',
     farm_name: account.farm_name ?? '',
+    farm_address: account.farm_address ?? '',
+    house_count: account.house_count?.toString() ?? '',
+    cage_count: account.cage_count?.toString() ?? '',
+    preferred_language: account.preferred_language ?? '',
   }
 }
 
@@ -182,11 +186,15 @@ export default function ProfileEditDialog({
               </div>
               {birthdateError && <p className="profile-field-error" id={`${birthdateId}-error`}>{birthdateError}</p>}
             </fieldset>
-            <ProfileField name="location" label="City or municipality" {...fieldProps} />
+            <ProfileField name="location" {...fieldProps} />
+            <ProfileField name="preferred_language" {...fieldProps} />
           </section>
           <section className="profile-edit-section" aria-labelledby="edit-farm-title">
             <h3 id="edit-farm-title">Farm details</h3>
             <ProfileField name="farm_name" {...fieldProps} />
+            <ProfileField name="farm_address" {...fieldProps} />
+            <ProfileField name="house_count" {...fieldProps} />
+            <ProfileField name="cage_count" {...fieldProps} />
           </section>
         </div>
         <div className="profile-dialog-footer">

@@ -1,13 +1,17 @@
 import type { AccountProfileInput } from '../../data/authApi'
-import { CalendarDays, MapPin, Sprout, UserRound } from 'lucide-react'
+import { CalendarDays, Grid2X2, House, Languages, MapPin, Sprout, UserRound } from 'lucide-react'
 import { currentLocalDate } from '../../data/accountProfile'
 import './profileDetails.css'
 
 const fields = {
   full_name: { label: 'Full name', autocomplete: 'name', placeholder: '', icon: UserRound },
-  birthdate: { label: 'Birthdate', autocomplete: 'bday', placeholder: '', icon: CalendarDays },
-  location: { label: 'Location', autocomplete: 'address-level2', placeholder: 'City or municipality', icon: MapPin },
+  birthdate: { label: 'Birthday', autocomplete: 'bday', placeholder: '', icon: CalendarDays },
+  location: { label: 'Home address', autocomplete: 'section-home street-address', placeholder: 'Street, barangay, city or municipality', icon: MapPin },
+  preferred_language: { label: 'Preferred language', autocomplete: 'off', placeholder: 'e.g. Filipino, English or Cebuano', icon: Languages },
   farm_name: { label: 'Farm name', autocomplete: 'organization', placeholder: '', icon: Sprout },
+  farm_address: { label: 'Farm address', autocomplete: 'section-farm street-address', placeholder: 'Street, barangay, city or municipality', icon: MapPin },
+  house_count: { label: 'Number of poultry houses', autocomplete: 'off', placeholder: '0', icon: House },
+  cage_count: { label: 'Number of cages', autocomplete: 'off', placeholder: '0', icon: Grid2X2 },
 }
 
 type ProfileFieldProps = {
@@ -26,7 +30,8 @@ export function ProfileField({ name, prefix, details, errors, onChange, label, d
   const Icon = config.icon
   const id = prefix + '-' + name
   const error = errors[id]
-  const optional = name === 'farm_name'
+  const optional = !['full_name', 'birthdate', 'location'].includes(name)
+  const count = name === 'house_count' || name === 'cage_count'
   const date = name === 'birthdate'
 
   return (
@@ -34,8 +39,8 @@ export function ProfileField({ name, prefix, details, errors, onChange, label, d
       <label htmlFor={id}>{label ?? config.label} {optional && <small>(optional)</small>}</label>
       <div className="profile-input brand-input">
         <Icon aria-hidden="true" />
-        <input id={id} type={date ? 'date' : 'text'} autoComplete={config.autocomplete}
-        max={date ? currentLocalDate() : undefined} maxLength={date ? undefined : 150}
+        <input id={id} type={date ? 'date' : 'text'} inputMode={count ? 'numeric' : undefined} autoComplete={config.autocomplete}
+        max={date ? currentLocalDate() : undefined} maxLength={date ? undefined : count ? 10 : name === 'preferred_language' ? 80 : name === 'farm_address' ? 250 : 150}
         placeholder={config.placeholder && config.placeholder !== label ? config.placeholder : undefined}
         required={!optional} disabled={disabled}
         value={details[name]} aria-invalid={error ? true : undefined} aria-describedby={error ? id + '-error' : undefined}
