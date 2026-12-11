@@ -1,3 +1,4 @@
+import { houseOneReadings, trendPath } from '../data/houseTrends'
 import HouseComfort from '../components/common/HouseComfort'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
@@ -190,12 +191,7 @@ const H: Record<HouseKey, HouseData> = {
       ['9:10 AM', 'A short noise burst. It settled quickly.', 'ok'],
       ['12:00 PM', 'Everything is in the safe range', 'ok'],
     ],
-    s: {
-      temp: [26.2, 26, 25.8, 25.6, 25.5, 25.7, 26, 26.5, 27, 27.5, 27.9, 28.2, 28.5],
-      hum: [68, 69, 70, 71, 70, 69, 68, 67, 66, 65, 64.5, 64, 64],
-      snd: [30, 28, 27, 28, 30, 34, 38, 42, 45, 41, 40, 38, 42],
-      mov: [20, 18, 17, 18, 25, 35, 48, 60, 72, 66, 60, 56, 58],
-    },
+    s: houseOneReadings,
   },
   h2: {
     name: 'House 02',
@@ -514,18 +510,7 @@ function MobileDashboard({
   const isMetricBad = Boolean(st(house, metric))
   const col = isMetricBad ? 'var(--bad)' : 'var(--g)'
 
-  const smoothPath = (arr: number[]) =>
-    arr
-      .map((v, i) =>
-        i
-          ? `C${((xPos(i - 1) + xPos(i)) / 2).toFixed(1)} ${yPos(arr[i - 1]).toFixed(1)} ${(
-              (xPos(i - 1) + xPos(i)) /
-              2
-            ).toFixed(1)} ${yPos(v).toFixed(1)} ${xPos(i).toFixed(1)} ${yPos(v).toFixed(1)}`
-          : `M${xPos(0)} ${yPos(v).toFixed(1)}`
-      )
-      .join('')
-  const chartPath = smoothPath(sData)
+  const chartPath = trendPath(sData, xPos, yPos)
 
   const activeIdx = hoverIndex !== null ? hoverIndex : n
   const activePx = xPos(activeIdx)
@@ -923,7 +908,7 @@ function MobileDashboard({
                 {/* Yesterday comparison path */}
                 {yest && (
                   <path
-                    d={smoothPath(ghostSeries)}
+                    d={trendPath(ghostSeries, xPos, yPos)}
                     fill="none"
                     stroke="var(--mut)"
                     strokeWidth="2"

@@ -1,148 +1,99 @@
-import HouseComfort from '../components/common/HouseComfort'
-import { useState } from 'react'
-import { Activity, Grid2X2, Thermometer, Volume2 } from 'lucide-react'
+import { houseOneReadings, trendPath } from '../data/houseTrends'
+import { Fragment, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 
-const temperatures = [
-  26.2, 26, 25.8, 25.6, 25.5, 25.7, 26, 26.5, 27, 27.5, 27.9, 28.2,
-  28.5, 29, 29.4, 29.7, 29.4, 29, 28.5, 28, 27.5, 27, 26.7, 26.4,
-]
+const readings = {
+  temp: { title: 'Temperature through the day', desc: 'House 01 cooled before dawn and reached 28.5°C at noon.', unit: '°C', min: 23, max: 33, ticks: [24, 28, 32], data: houseOneReadings.temp },
+  humidity: { title: 'Humidity through the day', desc: 'Relative humidity peaked at 71% before dawn and fell to 64% by noon.', unit: '%', min: 48, max: 74, ticks: [50, 60, 70], data: houseOneReadings.hum },
+  sound: { title: 'Flock sound through the day', desc: 'House 01 sound readings, scored from 0 to 100.', unit: '/100', min: 0, max: 100, ticks: [0, 50, 100], data: houseOneReadings.snd },
+  move: { title: 'Bird movement through the day', desc: 'Activity picked up during the morning, reaching 72 out of 100 at 8 AM.', unit: '/100', min: 0, max: 100, ticks: [0, 50, 100], data: houseOneReadings.mov },
+}
 
-const areas = [
-  { label: 'Feeders', activity: 62 },
-  { label: 'Drinkers', activity: 58 },
-  { label: 'Resting bays', activity: 49 },
-  { label: 'Walkways', activity: 56 },
-]
-
-const views = [
-  { id: 'temperature', label: 'Temperature', icon: Thermometer },
-  { id: 'comfort', label: 'Flock comfort', icon: Activity },
-  { id: 'sound', label: 'Flock sound', icon: Volume2 },
-  { id: 'movement', label: 'Bird movement', icon: Grid2X2 },
+const sensors = [
+  { key: 'temp', label: 'Temperature', icon: <svg className="rh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg> },
+  { key: 'humidity', label: 'Humidity', icon: <svg className="rh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-12z"/></svg> },
+  { key: 'sound', label: 'Flock sound', icon: <svg className="rh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg> },
+  { key: 'move', label: 'Bird movement', icon: <svg className="rh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8l2 4-2 4-2-4z"/></svg> },
 ] as const
 
-const chart = { width: 480, height: 180, left: 42, right: 468, top: 18, bottom: 146 }
-const lastHour = temperatures.length - 1
-const x = (hour: number) => chart.left + (hour / lastHour) * (chart.right - chart.left)
-const y = (temp: number) => chart.bottom - ((temp - 22) / 10) * (chart.bottom - chart.top)
-const temperatureLine = temperatures.map((temp, hour) => `${hour === 0 ? 'M' : 'L'}${x(hour)} ${y(temp)}`).join(' ')
-const readingsByHour = temperatures.map((_, hour) => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`)
-
-function TemperaturePreview({ hour, onHourChange }: { hour: number; onHourChange: (hour: number) => void }) {
-  const reading = `${temperatures[hour].toFixed(1)}°C at ${readingsByHour[hour]}`
-
-  return (
-    <>
-      <h3 id="demo-title">Temperature over the day</h3>
-      <p>The house warmed from {Math.min(...temperatures)}°C before dawn to {Math.max(...temperatures)}°C in the afternoon. Select an hour to inspect its reading.</p>
-      <svg className="lp-scrub-chart" viewBox={`0 0 ${chart.width} ${chart.height}`} aria-hidden="true">
-        <rect x={chart.left} y={y(30)} width={chart.right - chart.left} height={chart.bottom - y(30)} rx="6" fill="var(--g-lp)" opacity=".12" />
-        {[22, 26, 30].map((tick) => (
-          <g key={tick}>
-            <line x1={chart.left} x2={chart.right} y1={y(tick)} y2={y(tick)} stroke="var(--ln-lp)" />
-            <text x={chart.left - 7} y={y(tick) + 4} textAnchor="end" fontSize="14" fill="var(--mut-lp)">{tick}°C</text>
-          </g>
-        ))}
-        <path className="lp-temperature-line" pathLength="1" d={temperatureLine} fill="none" stroke="var(--am-lp)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
-        <line x1={x(hour)} x2={x(hour)} y1={chart.top} y2={chart.bottom} stroke="var(--am-lp)" strokeWidth="1.5" strokeDasharray="4 4" />
-        <circle cx={x(hour)} cy={y(temperatures[hour])} r="5" fill="var(--s1-lp)" stroke="var(--am-lp)" strokeWidth="3" />
-        {[0, 6, 12, 18, lastHour].map((tick) => (
-          <text key={tick} x={x(tick)} y="170" textAnchor={tick === 0 ? 'start' : tick === lastHour ? 'end' : 'middle'} fontSize="15" fill="var(--mut-lp)">
-            {readingsByHour[tick]}
-          </text>
-        ))}
-      </svg>
-      <div className="lp-chart-control">
-        <label htmlFor="demo-hour">Time of day</label>
-        <strong aria-hidden="true">{reading}</strong>
-        <input
-          id="demo-hour"
-          type="range"
-          min={0}
-          max={lastHour}
-          value={hour}
-          aria-valuetext={reading}
-          onChange={(event) => onHourChange(event.currentTarget.valueAsNumber)}
-        />
-      </div>
-    </>
-  )
-}
-
-function ComfortPreview() {
-  return (
-    <>
-      <h3 id="demo-title">Flock Comfort Index</h3>
-      <p>One score brings together house temperature, sound, and how the birds spread out.</p>
-      <div className="lp-comfort-reading"><strong>91</strong><span>out of 100</span></div>
-      <HouseComfort bad={false} temperature="28.5°C" temperatureLabel="Just right" humidity="64%" humidityLabel="Just right" />
-    </>
-  )
-}
-
-function SoundPreview() {
-  const waveHeights = Array.from({ length: 48 }, (_, index) => (
-    7 + Math.abs(Math.sin(index * .21)) * (12 + Math.abs(Math.sin(index * 2.3)) * 40)
-  ))
-
-  return (
-    <>
-      <h3 id="demo-title">Changes in flock sound</h3>
-      <p>Track sound levels over time and look for unusual peaks that may warrant a check.</p>
-      <svg className="lp-wave-chart" viewBox="0 0 480 80" aria-hidden="true">
-        {waveHeights.map((height, index) => (
-          <rect key={index} x={index * 10 + 2} y={(80 - height) / 2} width="6" height={height} rx="3" fill="var(--g-lp)" />
-        ))}
-      </svg>
-      <p className="lp-demo-caption">Example waveform showing quiet periods and brief spikes.</p>
-    </>
-  )
-}
-
-function MovementPreview() {
-  return (
-    <>
-      <h3 id="demo-title">Activity by house zone</h3>
-      <p>Compare activity near feeders, drinkers, resting bays, and walkways.</p>
-      <ul className="lp-zone-readings">
-        {areas.map(({ label, activity }) => (
-          <li key={label}>
-            <span>{label}</span><strong>{activity}<span className="sr-only"> out of 100</span></strong>
-            <meter aria-hidden="true" min={0} max={100} value={activity} />
-          </li>
-        ))}
-      </ul>
-      <p className="lp-demo-caption">Sample activity on a scale of 0 to 100.</p>
-    </>
-  )
+function timeLabel(hour: number) {
+  return `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`
 }
 
 export default function LandingDemo() {
-  const [activeView, setActiveView] = useState<(typeof views)[number]['id']>('temperature')
+  const [key, setKey] = useState<keyof typeof readings>('temp')
   const [hour, setHour] = useState(12)
+  const reading = readings[key]
+  const lastHour = reading.data.length - 1
+  const x = (h: number) => 48 + h / lastHour * 580
+  const y = (value: number) => 14 + (1 - (value - reading.min) / (reading.max - reading.min)) * 196
+  const line = trendPath(reading.data, x, y)
+  const value = reading.data[hour]
+  const formatted = reading.unit === '°C' ? `${value.toFixed(1)}°C` : `${value}${reading.unit}`
+
+  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = sensors.length
+    const targets: Record<string, number> = {
+      ArrowRight: (index + 1) % count, ArrowDown: (index + 1) % count,
+      ArrowLeft: (index + count - 1) % count, ArrowUp: (index + count - 1) % count,
+      Home: 0, End: count - 1,
+    }
+    const next = targets[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    setKey(sensors[next].key)
+    document.getElementById('sensor-' + sensors[next].key)?.focus()
+  }
 
   return (
-    <section className="lp-section lp-wrap" id="features" aria-labelledby="features-title">
-      <h2 className="lp-section-title" id="features-title">Explore a sample poultry house</h2>
-      <p className="lp-section-desc">Choose a reading to see what you can monitor in PoultryPoint.</p>
-      <div className="lp-demo">
-        <div className="lp-demo-nav" role="group" aria-label="Sample readings">
-          {views.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" aria-controls="demo-reading" aria-pressed={activeView === id} onClick={() => setActiveView(id)}>
-              <Icon aria-hidden="true" />
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="lp-demo-reading" id="demo-reading" role="region" aria-labelledby="demo-title">
-          <div className="lp-reading-content" key={activeView}>
-            {activeView === 'temperature' && <TemperaturePreview hour={hour} onHourChange={setHour} />}
-            {activeView === 'comfort' && <ComfortPreview />}
-            {activeView === 'sound' && <SoundPreview />}
-            {activeView === 'movement' && <MovementPreview />}
+    <div className="rh-panel" id="demo">
+      <div className="rh-panel-grid">
+        <div>
+          <div className="rh-sensors" role="tablist" aria-label="Readings">
+            {sensors.map((sensor, i) => (
+              <button key={sensor.key} id={'sensor-' + sensor.key} className="rh-sensor" role="tab"
+                type="button" aria-selected={key === sensor.key} aria-controls="reading-panel"
+                tabIndex={key === sensor.key ? 0 : -1} onClick={() => setKey(sensor.key)}
+                onKeyDown={(event) => navigate(event, i)}>
+                {sensor.icon}{sensor.label}
+              </button>
+            ))}
           </div>
+          <p className="rh-sensor-note">Choose a reading to see what PoultryPoint tracks through the day.</p>
+        </div>
+
+        <div role="tabpanel" id="reading-panel" aria-labelledby={'sensor-' + key}>
+          <div className="rh-chart-head">
+            <div>
+              <h2 style={{ fontSize: '1.5rem' }} id="ttl">{reading.title}</h2>
+              <p id="dsc">{reading.desc}</p>
+            </div>
+            <div className="rh-chart-value"><span id="val">{formatted}</span><small id="when">at {timeLabel(hour)}</small></div>
+          </div>
+          <svg className="rh-chart" id="chart" viewBox="0 0 640 240" role="img" aria-label={reading.title}>
+            <defs><filter id="rh-line-glow"><feGaussianBlur stdDeviation="2"/></filter><linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor="var(--field)" stopOpacity=".16"/>
+              <stop offset="1" stopColor="var(--field)" stopOpacity="0"/>
+            </linearGradient></defs>
+            {reading.ticks.map(t => <Fragment key={t}>
+              <line x1="48" x2="628" y1={y(t)} y2={y(t)} stroke="var(--line)" strokeDasharray="3 4"/>
+              <text x="38" y={y(t) + 4} textAnchor="end">{t}{key === 'temp' ? '°' : ''}</text>
+            </Fragment>)}
+            <path key={key + '-fill'} className="rh-trend-fill" d={line + ` L ${x(lastHour)} 210 L 48 210 Z`} fill="url(#fade)"/>
+            <path key={key + '-glow'} className="rh-trend-fill" d={line} fill="none" stroke="var(--field)" strokeWidth="6" opacity=".3" filter="url(#rh-line-glow)"/>
+            <path key={key} className="rh-trend-line" pathLength="1" d={line} fill="none" stroke="var(--field)" strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round"/>
+            <line x1={x(hour)} x2={x(hour)} y1="14" y2="210" stroke="var(--ink)" opacity=".35"/>
+            <circle cx={x(hour)} cy={y(value)} r="5" fill="var(--paper)" stroke="var(--field)" strokeWidth="3.5"/>
+            {[0, 3, 6, 9, 12].map(h => <text key={h} x={x(h)} y="234" textAnchor={h === lastHour ? 'end' : h ? 'middle' : 'start'}>{timeLabel(h)}</text>)}
+          </svg>
+          <div className="rh-scrub">
+            <label htmlFor="time">Time</label>
+            <input type="range" id="time" min="0" max={lastHour} value={hour} step="1" aria-valuetext={timeLabel(hour) + ", " + formatted} onChange={(e) => setHour(e.currentTarget.valueAsNumber)} />
+            <output id="timeOut" htmlFor="time">{timeLabel(hour)}</output>
+          </div>
+          <p className="rh-sample-tag">Demo data. Real readings come from your houses.</p>
         </div>
       </div>
-    </section>
+    </div>
   )
 }
