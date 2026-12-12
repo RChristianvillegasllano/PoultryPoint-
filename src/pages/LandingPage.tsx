@@ -114,7 +114,7 @@ export default function LandingPage() {
                 <span></span><h3>Backend on your PC</h3><p>Keeps the readings and serves them on port 8000.</p>
               </div>
               <div className="rh-row">
-                <span></span><h3>Your Android phone</h3><p>Shows each house and sends alerts when a reading goes out of range.</p>
+                <span></span><h3>Your Android phone</h3><p>Open Preview to see a house, or check alerts on Home when a reading goes out of range.</p>
               </div>
             </div>
           </div>
@@ -211,7 +211,7 @@ export default function LandingPage() {
 
       <footer>
         <div className="rh-wrap">
-          <span>PoultryPoint test build</span>
+          <span>PoultryPoint v{import.meta.env.APP_VERSION} test build</span>
           <nav>
             <a href="#demo">Readings</a>
             <a href="#install">Install</a>

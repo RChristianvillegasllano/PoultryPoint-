@@ -73,7 +73,7 @@
 
 .house-warning.brand-card {
   width: min(28rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 2rem - max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)) - max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)));
   padding: 0;
   margin: auto;
   overflow: hidden;

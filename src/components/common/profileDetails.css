@@ -40,6 +40,7 @@
 
 :root[data-theme="dark"] .profile-birthdate legend > svg { color: var(--brand-input-icon); }
 
+.profile-input > select,
 .profile-input > input {
   width: 100%;
   min-width: 0;
@@ -51,6 +52,12 @@
   color: inherit;
   font: inherit;
 }
+
+.profile-input > select option { background: var(--profile-field, var(--surface)); color: var(--ink); }
+.profile-calendar { position: relative; display: grid; place-items: center; flex: 0 0 44px; height: 44px; }
+.profile-calendar input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.profile-calendar:focus-within { outline: 2px solid currentColor; border-radius: .35rem; }
+.profile-input:has(select:focus-visible) { outline: 2px solid currentColor; }
 
 .profile-input:has(input[aria-invalid="true"]) {
   border-color: var(--profile-danger, var(--bad));
@@ -75,8 +82,8 @@
   --profile-danger: var(--bad);
   --profile-radius: 1rem;
   --profile-edge: var(--brand-gutter);
-  --profile-top-safe: env(safe-area-inset-top, 0px);
-  --profile-bottom-safe: env(safe-area-inset-bottom, 0px);
+  --profile-top-safe: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --profile-bottom-safe: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
   position: fixed;
   inset: calc(var(--profile-viewport-top, 0px) + var(--profile-top-safe)) 0
     calc(var(--profile-viewport-bottom, 0px) + var(--profile-bottom-safe));

@@ -1,3 +1,4 @@
+import { t, setLanguage, useAppLanguage } from '../data/language'
 import { houseOneReadings, trendPath } from '../data/houseTrends'
 import HouseComfort from '../components/common/HouseComfort'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
@@ -236,7 +237,7 @@ const responseAlertsFor = (house: HouseKey): HouseResponseAlert[] => bk(house).m
   const { name, lo, hi, unit } = M[metric]
   const reading = cur(house, metric)
   const below = reading < lo
-  return { metric, label: `${name} · ${st(house, metric)}`, reading, limit: below ? lo : hi, unit,
+  return { metric, label: `${t(name)} · ${t(st(house, metric) ?? '')}`, reading, limit: below ? lo : hi, unit,
     outside: below ? 'below' : 'above' }
 })
 const canUseHouseControls = (alerts: HouseResponseAlert[]) =>
@@ -248,14 +249,18 @@ const hour = (i: number) => (i === 0 ? '12 AM' : i < 12 ? `${i} AM` : i === 12 ?
 
 function HousePicker({ house, onSelect }: { house: HouseKey; onSelect: (house: HouseKey) => void }) {
   return (
-    <div className="hch" role="group" aria-label="Choose house">
-      {(Object.keys(H) as HouseKey[]).map((key) => (
-        <button key={key} type="button" className={bk(key).length ? 'bad' : ''}
-          aria-pressed={key === house} onClick={() => onSelect(key)}>
-          <i />
-          {H[key].name}
-        </button>
-      ))}
+    <div className="hch" role="group" aria-label={t("Choose house")}>
+      {(Object.keys(H) as HouseKey[]).map((key) => {
+        const severity = !bk(key).length ? 'ok' : H[key].ev.at(-1)?.[2] === 'bad' ? 'critical' : 'warning'
+        const status = severity === 'ok' ? 'In range' : severity === 'critical' ? 'Critical alert' : 'Warning'
+        return (
+          <button key={key} type="button" aria-pressed={key === house} onClick={() => onSelect(key)}
+            aria-label={`${t(H[key].name)}, ${t(status)}`}>
+            <span className="house-status-circle" data-severity={severity} aria-hidden="true" />
+            {t(H[key].name)}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -291,7 +296,7 @@ function MetricIcon({ k }: { k: MetricKey }) {
 
 function StartupSkeleton() {
   return (
-    <main className="startup-skeleton" aria-busy="true" aria-label="Loading PoultryPoint">
+    <main className="startup-skeleton" aria-busy="true" aria-label={t("Loading PoultryPoint")}>
       <div className="startup-skeleton-header" aria-hidden="true">
         <span className="startup-skeleton-logo" />
         <div>
@@ -306,13 +311,21 @@ function StartupSkeleton() {
         <span />
         <span />
       </div>
-      <p className="startup-skeleton-status" role="status">Loading PoultryPoint…</p>
+      <p className="startup-skeleton-status" role="status">{t("Loading PoultryPoint…")}</p>
     </main>
   )
 }
 
 export default function MobileAppView() {
   const { account, restoring } = useAuth()
+  const language = useAppLanguage()
+  useLayoutEffect(() => {
+    document.documentElement.lang = language.code
+    document.documentElement.dir = ['ar', 'fa', 'he', 'ur'].includes(language.code) ? 'rtl' : 'ltr'
+  }, [language.code])
+  useLayoutEffect(() => {
+    if (account) void setLanguage(account.preferred_language)
+  }, [account])
   const [showSplash, setShowSplash] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [showStartup, setShowStartup] = useState(true)
   const { isDarkMode, toggleTheme } = useTheme()
@@ -346,7 +359,7 @@ export default function MobileAppView() {
         <div
           className="app-splash-screen"
           role="status"
-          aria-label="PoultryPoint starting"
+          aria-label={t("PoultryPoint starting")}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) setShowSplash(false)
           }}
@@ -358,10 +371,15 @@ export default function MobileAppView() {
             <div className="app-splash-brand">
               <PoultryWordmark themeMode="dark" className="app-splash-wordmark" />
             </div>
-            <p className="app-splash-tagline">Poultry house monitoring</p>
+            <p className="app-splash-tagline">{t("Poultry house monitoring")}</p>
           </div>
         </div>
       )}
+      {Boolean(language.pending || language.failed) && <aside className="language-status" role="status">
+        {language.pending ? t('Preparing language on Wi-Fi…') : t('Connect to Wi-Fi to finish downloading the language.')}
+        {' '}{language.pending || language.failed}
+        {language.failed && <button type="button" onClick={() => void setLanguage(language.failed)}>{t('Retry')}</button>}
+      </aside>}
       <div inert={showSplash}>
         {showStartup || restoring ? <StartupSkeleton /> : account ? (
           <MobileDashboard
@@ -540,8 +558,8 @@ function MobileDashboard({
           <header className="house-warning-header">
             <span className="house-warning-icon"><TriangleAlert aria-hidden="true" /></span>
             <div>
-              <h2 id="house-alert-title">House alerts</h2>
-              <p>{pendingAlertHouses.length === 1 ? '1 house needs attention' : `${pendingAlertHouses.length} houses need attention`}</p>
+              <h2 id="house-alert-title">{t("House alerts")}</h2>
+              <p>{t(pendingAlertHouses.length === 1 ? '1 house needs attention' : `${pendingAlertHouses.length} ${t('houses need attention')}`)}</p>
             </div>
           </header>
           <div className="house-warning-groups">
@@ -549,29 +567,28 @@ function MobileDashboard({
               const alerts = responseAlertsFor(target)
               return (
                 <section key={target} className="house-warning-group" aria-labelledby={`house-alert-${target}`}>
-                  <h3 id={`house-alert-${target}`}>{H[target].name}</h3>
+                  <h3 id={`house-alert-${target}`}>{t(H[target].name)}</h3>
                   <dl className="house-warning-readings">
                     {alerts.map(({ metric, label, reading, outside, limit, unit }) => (
                       <div key={metric}>
-                        <dt>{label}</dt>
+                        <dt>{t(label)}</dt>
                         <dd>
-                          <strong>{reading}{unit}</strong>
-                          <small>Alert {outside} {limit}{unit}</small>
+                          <strong>{reading}{t(unit)}</strong>
+                          <small>{t("Alert ")}{t(outside)} {limit}{t(unit)}</small>
                         </dd>
                       </div>
                     ))}
                   </dl>
                   <button type="button" className="house-warning-open brand-primary"
-                    aria-label={`See house details for ${H[target].name}`}
-                    onClick={() => openHouseActions(target, pendingAlertHouses)}>
-                    See house details <ArrowRight aria-hidden="true" />
+
+                    onClick={() => openHouseActions(target, pendingAlertHouses)}>{t("View ")}{t(H[target].name)} <ArrowRight aria-hidden="true" />
                   </button>
                 </section>
               )
             })}
           </div>
           <form method="dialog">
-            <button type="submit" className="house-warning-dismiss brand-secondary">Dismiss all</button>
+            <button type="submit" className="house-warning-dismiss brand-secondary">{t("Close")}</button>
           </form>
         </dialog>
       )}
@@ -580,7 +597,7 @@ function MobileDashboard({
       {offline && tab !== 'settings' && (
         <div className="banner show off" role="status">
           <i />
-          <span>Offline. Showing sample readings and your saved profile.</span>
+          <span>{t("Offline. Showing sample readings and your saved profile.")}</span>
         </div>
       )}
 
@@ -588,28 +605,27 @@ function MobileDashboard({
         <div className={tab === 'settings' ? 'hd settings-header' : 'hd'}>
           {tab === 'home' ? (
             <div className="mobile-app-brand">
-              <PoultryLogoIcon size={38} />
               <div className="mobile-brand-copy">
-                <h1 className="mobile-brand-title"><PoultryWordmark /></h1>
-                {hd.sub && <small>{hd.sub}</small>}
+                <h1>{t("Home")}</h1>
+                {hd.sub && <small>{t(hd.sub)}</small>}
               </div>
             </div>
           ) : <div className={tab === 'settings' ? 'settings-title' : undefined}>
             {tab === 'settings' ? (
               <>
-                <button type="button" className="brand-back" aria-label="Back to Home" onClick={() => setTab('home')}>
-                  <ArrowLeft aria-hidden="true" />
-                </button>
-                <h1 className="brand-page-title">{hd.title}</h1>
+                <button type="button" className="auth-lnk auth-back" aria-label={t("Back to Home")} onClick={() => setTab('home')}>
+                  <ArrowLeft aria-hidden="true" />{t(" Back")}</button>
+                <h1 className="brand-page-title">{t(hd.title)}</h1>
               </>
-            ) : <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{hd.title}</h1>}
-            {hd.sub && <small>{hd.sub}</small>}
+            ) : <h1 ref={headingRef} tabIndex={tab === 'response' ? -1 : undefined}>{t(hd.title)}</h1>}
+            {hd.sub && <small>{t(hd.sub)}</small>}
           </div>}
           {tab !== 'settings' && <button
             type="button"
             className="th"
+            title={t(isDarkMode ? 'Switch to light mode' : 'Switch to dark mode')}
             onClick={toggleTheme}
-            aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={t(isDarkMode ? 'Switch to light mode' : 'Switch to dark mode')}
           >
             {isDarkMode ? (
               <svg viewBox="0 0 24 24">
@@ -635,6 +651,12 @@ function MobileDashboard({
             HOME SCREEN
            ============================================================== */}
         <section className={`screen ${tab === 'home' ? 'on' : ''}`}>
+          {badHouses.length > 0 && <section className="home-pending brand-card" aria-label={t("Unreviewed house alerts")}>
+            <h2>{t("Needs attention")}</h2>
+            {badHouses.map((target) => <button key={target} type="button" onClick={() => openHouseActions(target)}>
+              <span>{t(st(target, bk(target)[0]) ?? '')}</span><strong>{t("View ")}{t(H[target].name)}{t(" →")}</strong>
+            </button>)}
+          </section>}
           <div className="glass hero">
             {/* House Picker Pills */}
             <HousePicker house={house} onSelect={changeHouse} />
@@ -643,13 +665,13 @@ function MobileDashboard({
             <div key={house} className={`house-switch-wrap dir-${houseDir}`}>
               {/* Mascot Speech Bubble */}
               <div className="bub">
-                {isHouseBad
+                {t(isHouseBad
                   ? checked[house]
                     ? 'Thanks for checking on us!'
                     : `Phew, it’s getting ${
                         st(house, badMetrics[0]) === 'Too hot' ? 'hot' : 'uncomfortable'
                       } in here!`
-                  : `Cluck cluck! All is well in ${hData.name}.`}
+                  : `${t('Cluck cluck! All is well in')} ${t(hData.name)}.`)}
               </div>
 
               <HouseComfort
@@ -661,16 +683,16 @@ function MobileDashboard({
               />
 
               <h2 className={`hl ${isHouseBad ? 'bad' : ''}`}>
-                {isHouseBad
-                  ? `${hData.name} needs attention`
-                  : 'Your birds are happy'}
+                {t(isHouseBad
+                  ? `${t(hData.name)} · ${t('needs attention')}`
+                  : 'Your birds are happy')}
               </h2>
               <p>
-                {isHouseBad
+                {t(isHouseBad
                   ? checked[house]
                     ? 'You reviewed these alerts. Readings are still outside their limits.'
                     : 'Open the house to see what to do.'
-                  : 'Everything is in the safe range.'}
+                  : 'Everything is in the safe range.')}
               </p>
               <button
                 type="button"
@@ -682,25 +704,24 @@ function MobileDashboard({
                     setTab('house')
                   }
                 }}
-              >
-                See house details
+              >{t("View ")}{t(hData.name)}
               </button>
             </div>
           </div>
 
           <div key={`story-${house}`} className={`house-switch-wrap dir-${houseDir}`}>
             <div className="sec">
-              <h2>Today’s story</h2>
-              <span>{hData.name}</span>
+              <h2>{t("Today’s story")}</h2>
+              <span>{t(hData.name)}</span>
             </div>
             <div className="glass card">
               <ol className="story">
-                {hData.ev.map(([t, desc, c], i) => (
+                {hData.ev.map(([time, desc, c], i) => (
                   <li key={i} className={c}>
                     <i />
                     <div>
-                      <b>{t}</b>
-                      {desc}
+                      <b>{time}</b>
+                      {t(desc)}
                     </div>
                   </li>
                 ))}
@@ -709,8 +730,8 @@ function MobileDashboard({
           </div>
 
           <div className="sec">
-            <h2>All your houses</h2>
-            <span>Tap to open</span>
+            <h2>{t("All your houses")}</h2>
+            <span>{t("Tap to open")}</span>
           </div>
           <div className="glass card house-list-card">
             {(Object.keys(H) as HouseKey[]).map((k) => {
@@ -731,23 +752,23 @@ function MobileDashboard({
                   <div className={`house-row-dot ${hasAlert ? 'alert' : 'ok'}`} />
                   <div className="house-row-info">
                     <div className="house-row-title">
-                      <b>{H[k].name}</b>
+                      <b>{t(H[k].name)}</b>
                       {hasAlert && (
                         <span className="alert-badge">
                           <span className="alert-badge-dot" />
-                          {alertReason}
+                          {t(alertReason ?? '')}
                         </span>
                       )}
                     </div>
                     <div className="house-row-sub">
-                      <span>{val(k, 'temp')}</span>
+                      <span>{t(val(k, 'temp'))}</span>
                       <span className="dot-sep">·</span>
-                      <span>Humidity {val(k, 'hum')}</span>
+                      <span>{t("Humidity ")}{t(val(k, 'hum'))}</span>
                     </div>
                   </div>
                   <div className="house-row-end">
                     <span className={`house-state-tag ${hasAlert ? 'alert' : 'ok'}`}>
-                      {hasAlert ? 'Attention' : 'Optimal'}
+                      {t(hasAlert ? 'Attention' : 'Optimal')}
                     </span>
                     <svg className="ch" viewBox="0 0 24 24">
                       <path d="M9 5l7 7-7 7" />
@@ -768,12 +789,12 @@ function MobileDashboard({
           <div key={`inside-${house}`} className={`house-switch-wrap dir-${houseDir}`}>
             {/* 24-Hour Trends Interactive Chart Section */}
             <div className="sec" style={{ marginTop: '4px' }}>
-              <h2>24-Hour Trends</h2>
-              <span>Touch chart to view past readings</span>
+              <h2>{t("24-Hour Trends")}</h2>
+              <span>{t("Touch chart to view past readings")}</span>
             </div>
 
             {/* Metric Selector Pills for Trends */}
-            <div className="reading-picker" role="group" aria-label="Choose a reading">
+            <div className="reading-picker" role="group" aria-label={t("Choose a reading")}>
               {(Object.keys(M) as MetricKey[]).map((k) => (
                 <button
                   key={k}
@@ -783,7 +804,7 @@ function MobileDashboard({
                   onClick={() => setMetric(k)}
                 >
                   <MetricIcon k={k} />
-                  {M[k].name}
+                  {t(M[k].name)}
                 </button>
               ))}
             </div>
@@ -791,11 +812,10 @@ function MobileDashboard({
             <div className="glass card" style={{ marginBottom: '14px' }}>
               <div className="ch-h">
                 <div>
-                  <div className="l">{mSpec.name} today</div>
+                  <div className="l">{t(mSpec.name)}{t(" today")}</div>
                   <div className="n">
-                    {fmt(sData[n])}
-                    {u(metric)} now
-                  </div>
+                    {t(fmt(sData[n]))}
+                    {t(u(metric))}{t(" now")}</div>
                 </div>
                 <span className="trend">
                   <svg viewBox="0 0 24 24">
@@ -805,17 +825,16 @@ function MobileDashboard({
                       }
                     />
                   </svg>
-                  {diff3h >= 0 ? '+' : '−'}
-                  {fmt(Math.abs(diff3h))}
-                  {u(metric) || ' pts'} in 3h
-                </span>
+                  {t(diff3h >= 0 ? '+' : '−')}
+                  {t(fmt(Math.abs(diff3h)))}
+                  {t(u(metric) || ' pts')}{t(" in 3h")}</span>
               </div>
 
               <svg
                 id="plot"
                 viewBox="0 0 340 190"
                 role="img"
-                aria-label="Chart of today’s readings"
+                aria-label={t("Chart of today’s readings")}
                 onPointerMove={(e) => {
                   const r = e.currentTarget.getBoundingClientRect()
                   const px = ((e.clientX - r.left) / r.width) * W
@@ -852,9 +871,7 @@ function MobileDashboard({
                       fontSize="11"
                       fontWeight="800"
                       fill="var(--bad)"
-                    >
-                      Alert level
-                    </text>
+                    >{t("Alert level")}</text>
                   </>
                 ) : (
                   <>
@@ -873,9 +890,8 @@ function MobileDashboard({
                       fontSize="11"
                       fontWeight="800"
                       fill="var(--g)"
-                    >
-                      Safe range: {mSpec.lo}–{mSpec.hi}
-                      {mSpec.unit}
+                    >{t("Safe range: ")}{mSpec.lo}–{mSpec.hi}
+                      {t(mSpec.unit)}
                     </text>
                   </>
                 )}
@@ -899,7 +915,7 @@ function MobileDashboard({
                       fill="var(--mut)"
                     >
                       {v}
-                      {mSpec.unit === '°C' ? '°' : ''}
+                      {t(mSpec.unit === '°C' ? '°' : '')}
                     </text>
                   </g>
                 ))}
@@ -914,7 +930,7 @@ function MobileDashboard({
                     fontSize="11"
                     fill="var(--mut)"
                   >
-                    {hour(i)}
+                    {t(hour(i))}
                   </text>
                 ))}
 
@@ -981,13 +997,13 @@ function MobileDashboard({
                     fontWeight="800"
                     fill="var(--bg)"
                   >
-                    {fmt(activeVal)}
-                    {u(metric)} · {hour(activeIdx)}
+                    {t(fmt(activeVal))}
+                    {t(u(metric))} · {t(hour(activeIdx))}
                   </text>
                 </g>
               </svg>
 
-              <p className="cap">Touch the chart to read each hour</p>
+              <p className="cap">{t("Touch the chart to read each hour")}</p>
 
               <button
                 type="button"
@@ -996,30 +1012,30 @@ function MobileDashboard({
                 aria-checked={yest}
                 onClick={() => setYest(!yest)}
               >
-                <span>Compare with yesterday</span>
+                <span>{t("Compare with yesterday")}</span>
                 <i />
               </button>
 
               <div className="facts">
                 <div>
-                  <span>Lowest</span>
+                  <span>{t("Lowest")}</span>
                   <b>
-                    {fmt(Math.min(...sData))}
-                    {u(metric)}
+                    {t(fmt(Math.min(...sData)))}
+                    {t(u(metric))}
                   </b>
                 </div>
                 <div>
-                  <span>Now</span>
+                  <span>{t("Now")}</span>
                   <b>
-                    {fmt(sData[n])}
-                    {u(metric)}
+                    {t(fmt(sData[n]))}
+                    {t(u(metric))}
                   </b>
                 </div>
                 <div>
-                  <span>Highest</span>
+                  <span>{t("Highest")}</span>
                   <b>
-                    {fmt(Math.max(...sData))}
-                    {u(metric)}
+                    {t(fmt(Math.max(...sData)))}
+                    {t(u(metric))}
                   </b>
                 </div>
               </div>
@@ -1029,15 +1045,14 @@ function MobileDashboard({
             {isHouseBad && (
               <div className="inside-alert-banner">
                 <div className="inside-alert-text">
-                  <b>{responseAlerts.length} active {responseAlerts.length === 1 ? 'alert' : 'alerts'}</b>
-                  <span>{checked[house] ? 'Alert reviewed' : 'Check the readings for next steps.'}</span>
+                  <b>{responseAlerts.length}{t(" active ")}{t(responseAlerts.length === 1 ? 'alert' : 'alerts')}</b>
+                  <span>{t(checked[house] ? 'Alert reviewed' : 'Check the readings for next steps.')}</span>
                 </div>
                 <button
                   type="button"
                   className="inside-alert-btn brand-primary"
                   onClick={() => openHouseActions(house)}
-                >
-                  See house details <ArrowRight aria-hidden="true" />
+                >{t("View ")}{t(hData.name)} <ArrowRight aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -1057,15 +1072,15 @@ function MobileDashboard({
               <div className="live-preview">
                 <div className="live-viewport-badge">
                   {isLivePaused && <Pause size={20} aria-hidden="true" />}
-                  <span>{isLivePaused ? 'Paused' : 'Sample'}</span>
+                  <span>{t(isLivePaused ? 'Paused' : 'Sample')}</span>
                 </div>
                 <button
                   type="button"
                   className="live-pause-btn"
-                  aria-label={`${isLivePaused ? 'Play' : 'Pause'} preview`}
+                  aria-label={t(isLivePaused ? 'Play preview' : 'Pause preview')}
                   onClick={() => setIsLivePaused(!isLivePaused)}
                 >
-                  {isLivePaused ? '▶' : '❚❚'}
+                  {t(isLivePaused ? '▶' : '❚❚')}
                 </button>
 
                 {/* 18 Cages Grid: 6 across, 3 rows */}
@@ -1080,7 +1095,7 @@ function MobileDashboard({
                         className={`cage-cell act-${act} ${isSelected ? 'selected' : ''}`}
                         aria-pressed={isSelected}
                         onClick={() => setSelectedCage(isSelected ? null : cage.id)}
-                        title={`Cage ${cage.id}: ${act}`}
+                        title={`${t('Cage')} ${cage.id}: ${t(act[0].toUpperCase() + act.slice(1))}`}
                       >
                         <div className="cage-bars" />
                         <div className="cage-feed-tray" />
@@ -1102,8 +1117,8 @@ function MobileDashboard({
                 <div className="live-movement-bar">
                   {selectedCage !== null ? (
                     <span className="cage-selected-label">
-                      <b>Cage {selectedCage}</b> ·{' '}
-                      {cages.find((c) => c.id === selectedCage)?.action.toUpperCase()}
+                      <b>{t("Cage ")}{selectedCage}</b> ·{' '}
+                      {t(cages.find((c) => c.id === selectedCage)?.action.replace(/^./, (char) => char.toUpperCase()) ?? '')}
                       <button
                         type="button"
                         className="cage-deselect-btn"
@@ -1116,8 +1131,7 @@ function MobileDashboard({
                       </button>
                     </span>
                   ) : (
-                    <span>
-                      Movement: <b>{st(house, 'mov') || 'Busy and healthy'}</b>
+                    <span>{t("Movement: ")}<b>{t(st(house, 'mov') || 'Busy and healthy')}</b>
                     </span>
                   )}
                 </div>
@@ -1127,47 +1141,45 @@ function MobileDashboard({
               <div className="live-legend-row">
                 <div className="live-legend-item">
                   <span className="leg-dot eating" />
-                  <span>Eating {actionCounts.eating}</span>
+                  <span>{t("Eating ")}{actionCounts.eating}</span>
                 </div>
                 <div className="live-legend-item">
                   <span className="leg-dot drinking" />
-                  <span>Drinking {actionCounts.drinking}</span>
+                  <span>{t("Drinking ")}{actionCounts.drinking}</span>
                 </div>
                 <div className="live-legend-item">
                   <span className="leg-dot resting" />
-                  <span>Resting {actionCounts.resting}</span>
+                  <span>{t("Resting ")}{actionCounts.resting}</span>
                 </div>
                 <div className="live-legend-item">
                   <span className="leg-dot moving" />
-                  <span>Moving {actionCounts.moving}</span>
+                  <span>{t("Moving ")}{actionCounts.moving}</span>
                 </div>
                 {actionCounts.panting > 0 && (
                   <div className="live-legend-item">
                     <span className="leg-dot panting" />
-                    <span>Panting {actionCounts.panting}</span>
+                    <span>{t("Panting ")}{actionCounts.panting}</span>
                   </div>
                 )}
               </div>
-              <p className="live-subnote">
-                One bird in each cage. Tap a cage to check on it.
-              </p>
+              <p className="live-subnote">{t("One bird in each cage. Tap a cage to check on it.")}</p>
             </div>
 
             {/* Sound Player in the House */}
             <div className="live-sound-card brand-card">
               <div className="live-sound-header">
                 <div>
-                  <div className="live-sound-label">SAMPLE SOUND ACTIVITY</div>
-                  <h3>{st(house, 'snd') || 'Calm'}</h3>
+                  <div className="live-sound-label">{t("SAMPLE SOUND ACTIVITY")}</div>
+                  <h3>{t(st(house, 'snd') || 'Calm')}</h3>
                   <small>
-                    {cur(house, 'snd')} out of 100 · alert at {M.snd.hi}
+                    {cur(house, 'snd')}{t(" out of 100 · alert at ")}{M.snd.hi}
                   </small>
                 </div>
                 <button
                   type="button"
                   className={`live-sound-play-btn ${isPlayingSound ? 'playing' : ''}`}
                   onClick={() => setIsPlayingSound(!isPlayingSound)}
-                  aria-label={isPlayingSound ? 'Pause sound visualization' : 'Play sound visualization'}
+                  aria-label={t(isPlayingSound ? 'Pause sound visualization' : 'Play sound visualization')}
                 >
                   {isPlayingSound ? (
                     <svg viewBox="0 0 24 24" fill="currentColor">
@@ -1198,7 +1210,7 @@ function MobileDashboard({
 
               {/* Volume Slider */}
               <div className="live-volume-row">
-                <span>Volume</span>
+                <span>{t("Volume")}</span>
                 <input
                   type="range"
                   min="0"
@@ -1206,13 +1218,13 @@ function MobileDashboard({
                   value={soundVolume}
                   onChange={(e) => setSoundVolume(Number(e.target.value))}
                   className="volume-slider"
-                  aria-label="Sound volume"
+                  aria-label={t("Sound volume")}
                 />
               </div>
 
               {/* Recent Moments */}
               <div className="recent-moments-sec">
-                <div className="moments-label">RECENT MOMENTS</div>
+                <div className="moments-label">{t("RECENT MOMENTS")}</div>
                 <div className="moments-list">
                   <button
                     type="button"
@@ -1220,7 +1232,7 @@ function MobileDashboard({
                     onClick={() => setActiveMoment('live')}
                   >
                     <span className="moment-play-icon">▶</span>
-                    <span>Sample feed</span>
+                    <span>{t("Sample feed")}</span>
                   </button>
                   <button
                     type="button"
@@ -1228,7 +1240,7 @@ function MobileDashboard({
                     onClick={() => setActiveMoment('1030')}
                   >
                     <span className="moment-play-icon">▶</span>
-                    <span>10:30 AM · Distress calls</span>
+                    <span>{t("10:30 AM · Distress calls")}</span>
                   </button>
                   <button
                     type="button"
@@ -1236,7 +1248,7 @@ function MobileDashboard({
                     onClick={() => setActiveMoment('0600')}
                   >
                     <span className="moment-play-icon">▶</span>
-                    <span>6:00 AM · Waking up</span>
+                    <span>{t("6:00 AM · Waking up")}</span>
                   </button>
                 </div>
               </div>
@@ -1245,13 +1257,13 @@ function MobileDashboard({
             {/* Today so far */}
             <div className="today-so-far-sec">
               <div className="today-so-far-header">
-                <h3>Today so far</h3>
-                <span>12 AM – 12 PM</span>
+                <h3>{t("Today so far")}</h3>
+                <span>{t("12 AM – 12 PM")}</span>
               </div>
               <div className="today-so-far-grid">
                 <div className="today-so-far-card brand-inset">
-                  <div className="tsf-label">Sound</div>
-                  <div className="tsf-val">{st(house, 'snd') || 'Calm'}</div>
+                  <div className="tsf-label">{t("Sound")}</div>
+                  <div className="tsf-val">{t(st(house, 'snd') || 'Calm')}</div>
                   <svg className="tsf-mini-chart" viewBox="0 0 100 24">
                     <path
                       d="M0 16 Q25 18 50 14 T100 12"
@@ -1260,12 +1272,12 @@ function MobileDashboard({
                       strokeWidth="2"
                     />
                   </svg>
-                  <div className="tsf-footer">{cur(house, 'snd')} out of 100 · alert at 75</div>
+                  <div className="tsf-footer">{cur(house, 'snd')}{t(" out of 100 · alert at 75")}</div>
                 </div>
 
                 <div className="today-so-far-card brand-inset">
-                  <div className="tsf-label">Movement</div>
-                  <div className="tsf-val">{st(house, 'mov') || 'Busy and healthy'}</div>
+                  <div className="tsf-label">{t("Movement")}</div>
+                  <div className="tsf-val">{t(st(house, 'mov') || 'Busy and healthy')}</div>
                   <svg className="tsf-mini-chart" viewBox="0 0 100 24">
                     <path
                       d="M0 18 Q25 20 50 15 T100 8"
@@ -1274,7 +1286,7 @@ function MobileDashboard({
                       strokeWidth="2"
                     />
                   </svg>
-                  <div className="tsf-footer">{cur(house, 'mov')} out of 100 · alert at 80</div>
+                  <div className="tsf-footer">{cur(house, 'mov')}{t(" out of 100 · alert at 80")}</div>
                 </div>
               </div>
             </div>
@@ -1316,7 +1328,7 @@ function MobileDashboard({
       {/* ==============================================================
           BOTTOM NAVIGATION (Home, House, Live, Settings)
          ============================================================== */}
-      <nav className="app-nav" aria-label="Main" style={{ '--nav-position': navPosition } as CSSProperties}>
+      <nav className="app-nav" aria-label={t("Main")} style={{ '--nav-position': navPosition } as CSSProperties}>
         <span className="app-nav-highlight" aria-hidden="true" />
         <button
           type="button"
@@ -1328,9 +1340,7 @@ function MobileDashboard({
               <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
               <path d="M9 21v-6h6v6" />
             </svg>
-          </span>
-          Home
-        </button>
+          </span>{t("Home")}</button>
 
         <button
           type="button"
@@ -1342,9 +1352,7 @@ function MobileDashboard({
               <path d="M12 3l9 5-9 5-9-5z" />
               <path d="M3 13l9 5 9-5" />
             </svg>
-          </span>
-          House
-        </button>
+          </span>{t("House")}</button>
 
         <button
           type="button"
@@ -1357,9 +1365,7 @@ function MobileDashboard({
               <circle cx="12" cy="12" r="10" />
               <polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none" />
             </svg>
-          </span>
-          Preview
-        </button>
+          </span>{t("Preview")}</button>
 
         <button
           type="button"
@@ -1371,9 +1377,7 @@ function MobileDashboard({
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
-          </span>
-          Settings
-        </button>
+          </span>{t("Settings")}</button>
       </nav>
     </div>
   )

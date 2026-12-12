@@ -1,3 +1,4 @@
+import { t } from '../../data/language'
 import './HouseComfort.css'
 
 function ChickSvg({ bad }: { bad: boolean }) {
@@ -64,16 +65,16 @@ export default function HouseComfort({ bad, temperature, temperatureLabel, humid
           pathLength="100" strokeDasharray="100" strokeDashoffset={bad ? 35 : 0} />
       </svg>
       <div className="home-mascot"><ChickSvg bad={bad} /></div>
-      <div className="home-status">{bad ? 'Needs attention' : 'Optimal'}</div>
+      <div className="home-status">{t(bad ? 'Needs attention' : 'Optimal')}</div>
       <div className="home-reading home-reading-temp">
-        <span className="sr-only">Temperature</span>
-        <b>{temperature}</b>
-        <span>{temperatureLabel}</span>
+        <span className="sr-only">{t("Temperature")}</span>
+        <b>{t(temperature)}</b>
+        <span>{t(temperatureLabel)}</span>
       </div>
       <div className="home-reading home-reading-humidity">
-        <span className="sr-only">Humidity</span>
-        <b>{humidity}</b>
-        <span>{humidityLabel}</span>
+        <span className="sr-only">{t("Humidity")}</span>
+        <b>{t(humidity)}</b>
+        <span>{t(humidityLabel)}</span>
       </div>
     </div>
   )

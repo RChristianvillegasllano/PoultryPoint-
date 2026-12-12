@@ -1,3 +1,4 @@
+import { t, setLanguage, getLanguageName, useAppLanguage } from '../data/language'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Fingerprint, TriangleAlert } from 'lucide-react'
@@ -8,6 +9,7 @@ import ProfileFields from '../components/common/ProfileFields'
 import ProcessingSpinner from '../components/common/ProcessingSpinner'
 import { nationalNumber, profileFieldErrors } from '../data/accountProfile'
 import { withMinimumDuration } from '../data/loading'
+import { useTheme } from '../context/useTheme'
 import { useAuth } from '../context/useAuth'
 import type { AccountContact, AccountProfileInput, AuthSession } from '../data/authApi'
 import { deviceSessionInfo, fingerprintCanceled, hasDeviceSession } from '../data/deviceSession'
@@ -21,8 +23,8 @@ type Contact = { mode: ContactMode; phone: string; email: string }
 type LegalDocument = 'terms' | 'privacy'
 
 const emptyContact: Contact = { mode: 'phone', phone: '', email: '' }
-const emptyProfile: AccountProfileInput = { full_name: '', birthdate: '', location: '', farm_name: '', farm_address: '', house_count: '', cage_count: '', preferred_language: '' }
-const signupTitles = ['Create your account', 'Profile details', 'Make a password']
+const emptyProfile: AccountProfileInput = { full_name: '', birthdate: '', location: '', farm_name: '', farm_address: '', house_count: '', preferred_language: '' }
+const signupTitles = ['Personal details', 'Farm details', 'Your preferences']
 
 function accountContact(contact: Contact): AccountContact {
   return contact.mode === 'email' ? { email: contact.email.trim() } : { phone_number: contact.phone.trim() }
@@ -75,10 +77,10 @@ function Field({
   return (
     <div className={'auth-f' + (error ? ' auth-bad' : '')}>
       <div className="auth-field-header">
-        <label htmlFor={id} className="auth-field-title">{label}</label>
+        <label htmlFor={id} className="auth-field-title">{t(label)}</label>
         {modeSwitch && (
           <button type="button" className="auth-field-mode-btn" onClick={modeSwitch.onClick}>
-            {modeSwitch.label}
+            {t(modeSwitch.label)}
           </button>
         )}
       </div>
@@ -103,27 +105,28 @@ function Field({
             <button
               type="button"
               className="auth-show-btn"
-              aria-label={visible ? 'Hide password' : 'Show password'}
+              aria-label={t(visible ? 'Hide password' : 'Show password')}
               onClick={() => setVisible(!visible)}
             >
-              {visible ? 'Hide' : 'Show'}
+              {t(visible ? 'Hide' : 'Show')}
             </button>
           )}
         </div>
       </div>
-      {hint && <p id={id + '-hint'} className="auth-field-hint">{hint}</p>}
-      {error && <div className="auth-err" id={id + '-error'}>{error}</div>}
+      {hint && <p id={id + '-hint'} className="auth-field-hint">{t(hint)}</p>}
+      {error && <div className="auth-err" id={id + '-error'}>{t(error)}</div>}
     </div>
   )
 }
 
 function ContactField({
-  id, contact, onChange, error, login,
+  id, contact, onChange, error, login, onValidate,
 }: {
   id: string
   contact: Contact
   onChange: (contact: Contact) => void
   error?: string
+  onValidate?: (message: string) => void
   login?: boolean
 }) {
   const phone = contact.mode === 'phone'
@@ -134,12 +137,14 @@ function ContactField({
       type={phone ? 'tel' : 'email'}
       value={contact[contact.mode]}
       onChange={(value) => onChange({ ...contact, [contact.mode]: value })}
-      onBlur={phone ? () => {
+      onBlur={() => {
+        if (contact[contact.mode].trim()) onValidate?.(contactError(contact))
+        if (!phone) return
         const digits = nationalNumber(contact.phone)
         if (!digits) return
         const formatted = digits.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3')
         if (formatted !== contact.phone) onChange({ ...contact, phone: formatted })
-      } : undefined}
+      }}
       placeholder={phone ? '9XX XXX XXXX' : 'name@email.com'}
       modeSwitch={{
         label: phone ? 'Use email instead' : 'Use mobile instead',
@@ -154,12 +159,17 @@ function ContactField({
 export default function AuthPage() {
   const { offline, signIn, register, signInWithFingerprint, startSession } = useAuth()
   const [view, setView] = useState<View>('welcome')
+  const languageState = useAppLanguage()
   const [signupStep, setSignupStep] = useState(1)
+  const languageUnavailable = view === 'signup' && signupStep === 3 && Boolean(languageState.pending || languageState.failed)
   const [loginContact, setLoginContact] = useState(emptyContact)
   const [signupContact, setSignupContact] = useState(emptyContact)
   const [loginPassword, setLoginPassword] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
-  const [signupProfile, setSignupProfile] = useState(emptyProfile)
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const { isDarkMode, setDarkMode } = useTheme()
+  const [authTransition, setAuthTransition] = useState('')
+  const [signupProfile, setSignupProfile] = useState(() => ({ ...emptyProfile, preferred_language: getLanguageName() }))
   const [agreedTerms, setAgreedTerms] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [legalDocument, setLegalDocument] = useState<LegalDocument>('terms')
@@ -181,7 +191,7 @@ export default function AuthPage() {
   const canUseFingerprint = Boolean(deviceInfo?.fingerprint && deviceInfo.locked)
   const isSignIn = view === 'login' || view === 'fingerprint'
   const title = view === 'signup' ? signupTitles[signupStep - 1]
-    : isSignIn ? deviceInfo?.firstName ? `Welcome back, ${deviceInfo.firstName}` : 'Welcome back'
+    : isSignIn ? deviceInfo?.firstName ? `${t('Welcome back')}, ${deviceInfo.firstName}` : 'Welcome back'
     : view === 'forgot' ? 'Password recovery' : 'Check on your flock, wherever you are.'
 
   useEffect(() => {
@@ -194,7 +204,7 @@ export default function AuthPage() {
   useEffect(() => {
     if (focusHeading.current) {
       focusHeading.current = false
-      pageRef.current?.scrollTo({ top: 0 })
+      pageRef.current?.querySelector('.auth-content')?.scrollTo({ top: 0 })
       headingRef.current?.focus({ preventScroll: true })
     }
   }, [view, signupStep])
@@ -231,6 +241,8 @@ export default function AuthPage() {
     setRequestError('')
     setNotice('')
     focusHeading.current = true
+    setAuthTransition(view === 'login' && next === 'signup' ? 'forward'
+      : view === 'signup' && next === 'login' ? 'back' : '')
     setView(next)
   }
 
@@ -312,26 +324,31 @@ export default function AuthPage() {
   function submitSignup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current || unlockedSession) return
+    if (languageUnavailable) return
+    const profileErrors = profileFieldErrors('signup', signupProfile, false)
     const passwordLength = [...signupPassword].length
     if (signupStep === 1) {
       if (validate({
         'signup-name': !signupProfile.full_name.trim() ? 'Enter a name.'
           : signupProfile.full_name.trim().length > 150 ? 'Use 150 characters or fewer.' : '',
         'signup-contact': contactError(signupContact),
+        'signup-pw': passwordLength < 8 || !signupPassword.trim()
+          ? 'Enter at least 8 characters.' : passwordLength > 128 ? 'Use 128 characters or fewer.' : '',
+        'signup-confirm': !confirmPassword ? 'Enter your password again.' :
+          signupPassword !== confirmPassword ? 'The passwords differ. Enter the same password in both fields.' : '',
       })) changeSignupStep(2)
     } else if (signupStep === 2) {
-      if (validate(profileFieldErrors('signup', signupProfile, false))) changeSignupStep(3)
+      if (validate({ 'signup-house_count': profileErrors['signup-house_count'] })) changeSignupStep(3)
     } else if (validate({
-      'signup-pw': passwordLength < 8 || !signupPassword.trim()
-        ? 'Enter at least 8 characters.' : passwordLength > 128 ? 'Use 128 characters or fewer.' : '',
       'signup-terms': agreedTerms ? '' : 'Agree to the Terms of Use and Privacy Policy to continue.',
     })) {
       void sendAccountRequest(() => register(accountContact(signupContact), signupProfile, signupPassword), () => {
         setLoginContact(signupContact)
         setLoginPassword('')
         setSignupPassword('')
+        setConfirmPassword('')
         setSignupContact(emptyContact)
-        setSignupProfile(emptyProfile)
+        setSignupProfile({ ...emptyProfile, preferred_language: getLanguageName() })
         setAgreedTerms(false)
         setSignupStep(1)
         changeView('login')
@@ -347,27 +364,33 @@ export default function AuthPage() {
 
   const loginView = (
     <form id="login-form" className="auth-v" noValidate onSubmit={submitLogin}>
-      {notice && <p className="auth-sub" role="status">{notice}</p>}
+      {notice && <p className="auth-sub" role="status">{t(notice)}</p>}
       <ContactField id="login-contact" contact={loginContact} login
         onChange={updateField('login-contact', setLoginContact)} error={errors['login-contact']} />
       <Field id="login-pw" label="Password" type="password"
         value={loginPassword} onChange={updateField('login-pw', setLoginPassword)}
-        autoComplete="current-password" placeholder="Enter your password" error={errors['login-pw']} />
-      <button type="button" className="auth-lnk auth-forgot" disabled={pending} onClick={() => changeView('forgot')}>
-        Forgot password?
-      </button>
+        autoComplete="current-password" placeholder={t("Enter your password")} error={errors['login-pw']} />
+      <button type="button" className="auth-lnk auth-forgot" disabled={pending} onClick={() => changeView('forgot')}>{t("Forgot password?")}</button>
       {deviceInfo && !canUseFingerprint && (
         <label className="auth-chk auth-remember">
           <input type="checkbox" checked={remember} disabled={working} aria-labelledby="auth-remember-title"
             aria-describedby="auth-remember-hint" onChange={(event) => setRemember(event.target.checked)} />
           <span>
-            <strong id="auth-remember-title">Remember this phone</strong>
-            <span id="auth-remember-hint">Skip typing your password next time.</span>
+            <strong id="auth-remember-title">{t("Remember this phone")}</strong>
+            <span id="auth-remember-hint">{t("Skip typing your password next time.")}</span>
           </span>
         </label>
       )}
     </form>
   )
+
+  function signupFields(names: (keyof AccountProfileInput)[]) {
+    return <ProfileFields names={names} prefix="signup" details={signupProfile} errors={errors}
+      onChange={(name, value) => updateField('signup-' + name, (next: string) => {
+        if (name === 'preferred_language') setLanguage(next)
+        setSignupProfile((previous) => ({ ...previous, [name]: next }))
+      })(value)} />
+  }
 
   const signupView = (
     <form key={signupStep} id="signup-form" className="auth-v" noValidate onSubmit={submitSignup}>
@@ -378,46 +401,52 @@ export default function AuthPage() {
             onChange={updateField('signup-name', (full_name: string) => {
               setSignupProfile((previous) => ({ ...previous, full_name }))
             })}
-            autoComplete="name" placeholder="Enter your full name" error={errors['signup-name']} />
+            autoComplete="name" placeholder={t("Enter your full name")} error={errors['signup-name']} />
           <ContactField id="signup-contact" contact={signupContact}
+            onValidate={(message) => setErrors((previous) => ({ ...previous, 'signup-contact': message }))}
             onChange={updateField('signup-contact', setSignupContact)} error={errors['signup-contact']} />
-        </>
-      )}
-      {signupStep === 2 && (
-        <ProfileFields prefix="signup" details={signupProfile} errors={errors} includeName={false}
-          onChange={(name, value) => updateField('signup-' + name, (next: string) => {
-            setSignupProfile((previous) => ({ ...previous, [name]: next }))
-          })(value)} />
-      )}
-      {signupStep === 3 && (
-        <>
           <Field id="signup-pw" label="Password" type="password"
             value={signupPassword} onChange={updateField('signup-pw', setSignupPassword)}
-            autoComplete="new-password" placeholder="Choose a password"
-            hint="Use at least 8 characters." error={errors['signup-pw']} />
+            autoComplete="new-password" placeholder={t("Choose a password")}
+            hint={signupPassword ? undefined : "Use at least 8 characters."} error={errors['signup-pw']} />
           {pwStr > 0 && (
             <>
               <div className={'auth-str auth-s' + pwStr} aria-hidden="true">
                 <i /><i /><i /><i />
               </div>
-              <p className="auth-field-hint">
-                Password strength: {['', 'Weak', 'Fair', 'Good', 'Strong'][pwStr]}.
+              <p className="auth-field-hint">{t("Password strength: ")}{t(['', 'Weak', 'Fair', 'Good', 'Strong'][pwStr])}.
               </p>
             </>
           )}
-          <p className="auth-sub">For a stronger password, use a longer phrase or mix letters, numbers, and symbols.</p>
+          <Field id="signup-confirm" label="Confirm password" type="password"
+            value={confirmPassword} onChange={updateField('signup-confirm', setConfirmPassword)}
+            autoComplete="new-password" placeholder={t("Re-enter your password")} error={errors['signup-confirm']} />
+        </>
+      )}
+      {signupStep === 2 && signupFields(['farm_name', 'farm_address', 'house_count'])}
+      {signupStep === 3 && (
+        <>
+          {signupFields(['preferred_language'])}
+          <div className="profile-field">
+            <label htmlFor="signup-theme">{t("Appearance on this device")}</label>
+            <div className="profile-input brand-input">
+              <select id="signup-theme" value={isDarkMode ? 'dark' : 'light'}
+                onChange={(event) => setDarkMode(event.target.value === 'dark')}>
+                <option value="light">{t("Light mode")}</option>
+                <option value="dark">{t("Dark mode")}</option>
+              </select>
+            </div>
+          </div>
           <div className={'auth-f' + (errors['signup-terms'] ? ' auth-bad' : '')}>
             <label className={'auth-chk' + (errors['signup-terms'] ? ' auth-bad' : '')}>
               <input id="signup-terms" type="checkbox" required checked={agreedTerms}
                 aria-invalid={errors['signup-terms'] ? true : undefined}
                 aria-describedby={errors['signup-terms'] ? 'signup-terms-error' : undefined}
-                onChange={(event) => updateField('signup-terms', setAgreedTerms)(event.target.checked)} />
-              I agree to the Terms of Use and Privacy Policy.
-            </label>
-            {errors['signup-terms'] && <div id="signup-terms-error" className="auth-err">{errors['signup-terms']}</div>}
+                onChange={(event) => updateField('signup-terms', setAgreedTerms)(event.target.checked)} />{t("I agree to the Terms of Use and Privacy Policy.")}</label>
+            {errors['signup-terms'] && <div id="signup-terms-error" className="auth-err">{t(errors['signup-terms'])}</div>}
             <div className="auth-policy-actions">
-              <button type="button" className="auth-lnk" onClick={() => openLegalDocument('terms')}>Terms of Use</button>
-              <button type="button" className="auth-lnk" onClick={() => openLegalDocument('privacy')}>Privacy Policy</button>
+              <button type="button" className="auth-lnk" onClick={() => openLegalDocument('terms')}>{t("Terms of Use")}</button>
+              <button type="button" className="auth-lnk" onClick={() => openLegalDocument('privacy')}>{t("Privacy Policy")}</button>
             </div>
           </div>
         </>
@@ -427,9 +456,7 @@ export default function AuthPage() {
 
   const forgotView = (
     <section className="auth-v">
-      <p className="auth-sub">
-        For help with a farm account, contact the person who set up PoultryPoint for your farm.
-      </p>
+      <p className="auth-sub">{t("For help with a farm account, contact the person who set up PoultryPoint for your farm.")}</p>
     </section>
   )
 
@@ -443,29 +470,32 @@ export default function AuthPage() {
               if (view === 'forgot') changeView('login')
               else if (view === 'signup' && signupStep > 1) changeSignupStep(signupStep - 1)
               else changeView('welcome')
-            }}><ArrowLeft aria-hidden="true" /> Back</button>
+            }}><ArrowLeft aria-hidden="true" />{t(" Back")}</button>
           )}
-          <button type="button" className="auth-text-size" aria-label="Bigger text" aria-pressed={largeText}
-            onClick={() => setLargeText(!largeText)}>A+</button>
+          <button type="button" className="auth-text-size" aria-label={t("Larger text")} title={t("Toggle larger text")} aria-pressed={largeText}
+            onClick={() => setLargeText(!largeText)}>{t("Larger text")}</button>
         </header>
         {view === 'welcome' && (
+          <div className="auth-welcome-preview">
           <div className="auth-brand-mark">
             <PoultryLogoIcon size="82%" />
           </div>
+          <p><strong>{t("House 01")}</strong>{t(" · Example reading")}<br />{t("Temperature 27 °C · Humidity 62%")}</p>
+          </div>
         )}
-        <div className="auth-content" inert={pending} aria-busy={pending}>
+        <div key={view} className="auth-content" data-transition={authTransition} inert={pending} aria-busy={pending}>
           {view === 'signup' && (
             <>
               <div className="auth-progress" aria-hidden="true">
                 {[1, 2, 3].map((step) => <span key={step} data-complete={step <= signupStep} />)}
               </div>
-              <p className="auth-step">Step {signupStep} of 3</p>
+              <p className="auth-step">{t("Step ")}{signupStep}{t(" of 3")}</p>
             </>
           )}
-          <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{title}</h1>
-          {view === 'welcome' && <p className="auth-intro">See your houses, readings, and alerts in one place.</p>}
-          {view === 'login' && <p className="auth-intro">Log in with the {loginContact.mode === 'phone' ? 'mobile number' : 'email address'} you registered.</p>}
-          {view === 'fingerprint' && <p className="auth-intro">Touch your phone’s fingerprint sensor.</p>}
+          <h1 key={title} id="auth-heading" ref={headingRef} tabIndex={-1}>{t(title)}</h1>
+          {view === 'welcome' && <p className="auth-intro">{t("See your houses, readings, and alerts in one place.")}</p>}
+          {view === 'login' && <p className="auth-intro">{t("Log in with the ")}{t(loginContact.mode === 'phone' ? 'mobile number' : 'email address')}{t(" you registered.")}</p>}
+          {view === 'fingerprint' && <p className="auth-intro">{t("Touch your phone’s fingerprint sensor.")}</p>}
           {view === 'login' && loginView}
           {view === 'signup' && signupView}
           {view === 'forgot' && forgotView}
@@ -473,17 +503,13 @@ export default function AuthPage() {
         <footer className="auth-actions">
           {view === 'welcome' && !canUseFingerprint && (
             <>
-              <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>
-                Log in
-              </button>
-              <button type="button" className="auth-btn brand-secondary" onClick={() => changeView('signup')}>
-                Create account
-              </button>
+              <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>{t("Log in")}</button>
+              <button type="button" className="auth-btn brand-secondary" onClick={() => changeView('signup')}>{t("Create account")}</button>
             </>
           )}
           {(view === 'fingerprint' || (view === 'welcome' && canUseFingerprint)) && (
             <>
-              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{requestError}</p>}
+              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(requestError)}</p>}
               <button type="button" className="auth-btn auth-fingerprint brand-primary" disabled={working || !canUseFingerprint}
                 data-working={working}
                 onClick={() => {
@@ -491,44 +517,44 @@ export default function AuthPage() {
                   loginWithFingerprint()
                 }}>
                 {working ? <ProcessingSpinner /> : <Fingerprint aria-hidden="true" />}
-                <span aria-live="polite">{working ? 'Checking fingerprint…' : 'Log in with fingerprint'}</span>
+                <span aria-live="polite">{t(working ? 'Checking fingerprint…' : 'Log in with fingerprint')}</span>
               </button>
               <button type="button" className="auth-btn brand-secondary" disabled={working}
-                onClick={() => changeView('login')}>Use password instead</button>
+                onClick={() => changeView('login')}>{t("Use password instead")}</button>
             </>
           )}
           {(view === 'login' || view === 'signup') && (
             <>
-              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{requestError}</p>}
-              {offline && !requestError && <p className="auth-connection brand-notice" role="status">Connect to log in or create an account.</p>}
-              <button type="submit" form={view + '-form'} className="auth-btn brand-primary" disabled={working} data-working={working}>
+              {requestError && <p className="auth-request-error brand-notice" data-tone="alert" role="alert"><TriangleAlert size={20} aria-hidden="true" />{t(requestError)}</p>}
+              {offline && !requestError && <p className="auth-connection brand-notice" role="status">{t("Connect to log in or create an account.")}</p>}
+              <button type="submit" form={view + '-form'} className="auth-btn brand-primary" disabled={working || languageUnavailable} data-working={working}>
                 <span aria-live="polite">
-                  {working ? (view === 'login' ? 'Logging in…' : 'Creating account…')
-                    : view === 'login' ? 'Log in' : signupStep === 3 ? 'Create account' : 'Continue'}
+                  {t(working ? (view === 'login' ? 'Logging in…' : 'Creating account…')
+                    : view === 'login' ? 'Log in' : signupStep === 3 ? 'Create account' : 'Continue')}
                 </span>
                 {working && <ProcessingSpinner />}
               </button>
               {view === 'login' && (
-                <p className="auth-account-link">New here?{' '}
-                  <button type="button" className="auth-lnk" disabled={working} onClick={() => changeView('signup')}>Create an account</button>
+                <p className="auth-account-link">{t("New here?")}{' '}
+                  <button type="button" className="auth-lnk" disabled={working} onClick={() => changeView('signup')}>{t("Create an account")}</button>
                 </p>
               )}
               {view === 'signup' && signupStep === 1 && (
-                <p className="auth-account-link">Already registered?{' '}
-                  <button type="button" className="auth-lnk" onClick={() => changeView('login')}>Log in</button>
+                <p className="auth-account-link">{t("Already registered?")}{' '}
+                  <button type="button" className="auth-lnk" onClick={() => changeView('login')}>{t("Log in")}</button>
                 </p>
               )}
             </>
           )}
           {view === 'forgot' && (
-            <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>Back to log in</button>
+            <button type="button" className="auth-btn brand-primary" onClick={() => changeView('login')}>{t("Back to log in")}</button>
           )}
         </footer>
       </div>
       <dialog ref={dialogRef} className="auth-legal brand-card" aria-labelledby="auth-legal-title">
         <div className="auth-legal-header">
-          <h2 id="auth-legal-title">{legalDocument === 'terms' ? 'Terms of Use' : 'Privacy Policy'}</h2>
-          <form method="dialog"><button className="auth-lnk">Close</button></form>
+          <h2 id="auth-legal-title">{t(legalDocument === 'terms' ? 'Terms of Use' : 'Privacy Policy')}</h2>
+          <form method="dialog"><button className="auth-lnk">{t("Close")}</button></form>
         </div>
         <div className="auth-legal-body" key={legalDocument}>
           {legalDocument === 'terms' ? <TermsContent /> : <PrivacyPolicyContent />}

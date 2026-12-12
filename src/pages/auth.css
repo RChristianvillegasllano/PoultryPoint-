@@ -21,10 +21,10 @@
   width: min(100%, 30rem);
   min-height: 100%;
   margin-inline: auto;
-  padding: calc(clamp(1rem, 4dvh, 2.75rem) + env(safe-area-inset-top, 0px))
-    max(clamp(1rem, 6.67vw, 1.625rem), env(safe-area-inset-right, 0px))
-    calc(2rem + env(safe-area-inset-bottom, 0px))
-    max(clamp(1rem, 6.67vw, 1.625rem), env(safe-area-inset-left, 0px));
+  padding: calc(clamp(1rem, 4dvh, 2.75rem) + max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)))
+    max(clamp(1rem, 6.67vw, 1.625rem), max(var(--safe-area-inset-right, 0px), env(safe-area-inset-right, 0px)))
+    calc(2rem + max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)))
+    max(clamp(1rem, 6.67vw, 1.625rem), max(var(--safe-area-inset-left, 0px), env(safe-area-inset-left, 0px)));
   display: flex;
   flex-direction: column;
 }
@@ -371,6 +371,45 @@
 .auth-legal-header h2 { font-size: 1.2rem; }
 .auth-legal-body { padding: var(--brand-card-padding); }
 
+@media (prefers-reduced-motion: no-preference) {
+  .auth-content[data-transition="forward"],
+  .auth-content[data-transition="back"] {
+    animation: auth-switch 220ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .auth-content[data-transition="back"] { --auth-slide: -0.8rem; }
+  @keyframes auth-switch {
+    from { opacity: .3; transform: translateX(var(--auth-slide, .8rem)); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .auth-layout[data-unlocked="true"] { transition: none; }
+}
+
+.auth-layout[data-v="signup"] {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding-bottom: calc(.5rem + max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}
+.auth-layout[data-v="signup"] .auth-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-block: .75rem;
+  padding: 0 .25rem .75rem;
+}
+.auth-layout[data-v="signup"] .auth-actions {
+  flex: none;
+  gap: .25rem;
+  padding-block-start: .5rem;
+  border-top: 1px solid var(--ln);
+}
+.auth-welcome-preview { text-align: center; }
+.auth-welcome-preview p { margin: .75rem 0; color: var(--mut); }
+.auth-content h1 { font-family: "Fraunces", Georgia, serif; }
+@media (max-height: 480px) {
+  .auth-layout[data-v="signup"] { padding-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)); }
+  .auth-layout[data-v="signup"] .auth-account-link { display: none; }
 }

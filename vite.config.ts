@@ -1,3 +1,4 @@
+import metadata from './package.json' with { type: 'json' }
 import { statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -26,6 +27,7 @@ export function createConfig(target: 'web' | 'android') {
       }] : [],
     },
     define: {
+      'import.meta.env.APP_VERSION': JSON.stringify(metadata.version),
       'import.meta.env.LOCAL_APK_DOWNLOAD_URL': JSON.stringify(localApk ? '/PoultryPoint.apk' : ''),
     },
     server: {

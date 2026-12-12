@@ -1,3 +1,4 @@
+import { t } from '../../data/language'
 import { useRef, useState } from 'react'
 import { Radio } from 'lucide-react'
 import type { HardwareReading } from '../../data/authApi'
@@ -28,7 +29,7 @@ export default function HardwareReadingCheck() {
     try {
       const latest = await withMinimumDuration(checkHardwareReading)
       setReading(latest)
-      setMessage(latest ? `Measured ${new Date(latest.recorded_at).toLocaleString()}` : 'Waiting for the first gateway reading.')
+      setMessage(latest ? `${t('Measured')} ${new Date(latest.recorded_at).toLocaleString(document.documentElement.lang)}` : 'Waiting for the first gateway reading.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not check the gateway.')
     } finally {
@@ -42,15 +43,15 @@ export default function HardwareReadingCheck() {
       <button type="button" className="settings-row settings-action settings-hardware-check" onClick={checkGateway} disabled={offline || busy}>
         <span className="settings-icon">{busy ? <ProcessingSpinner /> : <Radio aria-hidden="true" />}</span>
         <span className="settings-copy">
-          <strong>Check LoRa gateway</strong>
-          <span>House 1 hardware test</span>
+          <strong>{t("Check LoRa gateway")}</strong>
+          <span>{t("House 1 hardware test")}</span>
         </span>
       </button>
-      <p className="settings-hardware-status" role="status">{!busy && offline ? 'Reconnect to check the gateway.' : message}</p>
+      <p className="settings-hardware-status" role="status">{t(!busy && offline ? 'Reconnect to check the gateway.' : message)}</p>
       {reading && (
         <dl className="profile-summary">
           {measurements.map(([key, label, unit]) => reading[key] === null ? null : (
-            <div key={key}><dt>{label}</dt><dd>{reading[key]}{unit}</dd></div>
+            <div key={key}><dt>{t(label)}</dt><dd>{reading[key]}{t(unit)}</dd></div>
           ))}
         </dl>
       )}

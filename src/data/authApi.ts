@@ -35,7 +35,6 @@ export interface AccountProfileInput {
   farm_name: string
   farm_address: string
   house_count: string
-  cage_count: string
   preferred_language: string
 }
 
@@ -65,8 +64,10 @@ const pendingHardwareReads = new Map<string, Promise<{ reading: HardwareReading 
 function profilePayload(profile: AccountProfileInput) {
   return {
     ...profile,
+    birthdate: profile.birthdate || null,
+    location: profile.location.trim() || null,
     house_count: profile.house_count ? Number(profile.house_count) : null,
-    cage_count: profile.cage_count ? Number(profile.cage_count) : null,
+    ...(profile.house_count ? {} : { cage_count: null }),
   }
 }
 

@@ -120,6 +120,23 @@ class AuthSecurityTests(IsolatedAsyncioTestCase):
         self.assertEqual(user["role"], "user")
         return signup, user
 
+    async def test_personal_details_optional_and_clearable(self):
+        signup = {"full_name": "Farm operator", "email": "minimal@example.net", "password": token_urlsafe(18)}
+        status, user, _ = await request("POST", "/api/auth/register", signup)
+        self.assertEqual(status, 201)
+        self.assertIsNone(user["birthdate"])
+        self.assertIsNone(user["location"])
+        token = (await self.sign_in(signup))["access_token"]
+        details = {"full_name": signup["full_name"]}
+        for update, expected in [
+            ({"birthdate": "2000-02-29", "location": "Farm road"}, ("2000-02-29", "Farm road")),
+            ({}, ("2000-02-29", "Farm road")),
+            ({"birthdate": None, "location": None}, (None, None)),
+        ]:
+            status, user, _ = await request("PUT", "/api/auth/me", {**details, **update}, token)
+            self.assertEqual(status, 200)
+            self.assertEqual((user["birthdate"], user["location"]), expected)
+
     async def test_signup_farm_profile_survives_older_profile_update(self):
         details = {"full_name": "Test Farmer", "location": "Home address", "birthdate": "2000-01-01"}
         farm = {"farm_address": "Farm road", "house_count": 2, "cage_count": 0, "preferred_language": "Filipino"}

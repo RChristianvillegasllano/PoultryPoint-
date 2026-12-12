@@ -26,16 +26,16 @@ export default function AppLayout() {
           <span className="tip">Overview</span>
         </NavLink>
 
-        {/* Live Monitoring */}
+        {/* Preview */}
         <NavLink
           to="/monitoring"
           className={({ isActive }) => `nav ${isActive ? 'active' : ''}`}
-          aria-label="Live Monitoring"
+          aria-label="Preview"
         >
           <svg viewBox="0 0 24 24">
             <path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4" />
           </svg>
-          <span className="tip">Live Monitoring</span>
+          <span className="tip">Preview</span>
         </NavLink>
 
         {/* Alerts */}

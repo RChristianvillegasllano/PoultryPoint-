@@ -1,17 +1,31 @@
+import { t, languageOptions } from '../../data/language'
 import type { AccountProfileInput } from '../../data/authApi'
-import { CalendarDays, Grid2X2, House, Languages, MapPin, Sprout, UserRound } from 'lucide-react'
+import { CalendarDays, House, Languages, MapPin, Sprout, UserRound } from 'lucide-react'
 import { currentLocalDate } from '../../data/accountProfile'
 import './profileDetails.css'
 
 const fields = {
   full_name: { label: 'Full name', autocomplete: 'name', placeholder: '', icon: UserRound },
-  birthdate: { label: 'Birthday', autocomplete: 'bday', placeholder: '', icon: CalendarDays },
+  birthdate: { label: 'Birthday', autocomplete: 'bday', placeholder: 'YYYY-MM-DD', icon: CalendarDays },
   location: { label: 'Home address', autocomplete: 'section-home street-address', placeholder: 'Street, barangay, city or municipality', icon: MapPin },
   preferred_language: { label: 'Preferred language', autocomplete: 'off', placeholder: 'e.g. Filipino, English or Cebuano', icon: Languages },
   farm_name: { label: 'Farm name', autocomplete: 'organization', placeholder: '', icon: Sprout },
   farm_address: { label: 'Farm address', autocomplete: 'section-farm street-address', placeholder: 'Street, barangay, city or municipality', icon: MapPin },
-  house_count: { label: 'Number of poultry houses', autocomplete: 'off', placeholder: '0', icon: House },
-  cage_count: { label: 'Number of cages', autocomplete: 'off', placeholder: '0', icon: Grid2X2 },
+  house_count: { label: 'Number of houses / cages', autocomplete: 'off', placeholder: '0', icon: House },
+}
+
+function LanguageSelect({ id, value, disabled, onChange }: {
+  id: string, value: string, disabled?: boolean, onChange: (value: string) => void
+}) {
+  return (
+    <select id={id} disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">{t('Select a language')}</option>
+      {value && !languageOptions.some((option) => option.name === value) &&
+        <option value={value}>{value} ({t('English interface')})</option>}
+      {languageOptions.map(({ name, label, code }) =>
+        <option key={name} value={name} lang={code}>{label}</option>)}
+    </select>
+  )
 }
 
 type ProfileFieldProps = {
@@ -30,32 +44,32 @@ export function ProfileField({ name, prefix, details, errors, onChange, label, d
   const Icon = config.icon
   const id = prefix + '-' + name
   const error = errors[id]
-  const optional = !['full_name', 'birthdate', 'location'].includes(name)
-  const count = name === 'house_count' || name === 'cage_count'
+  const optional = name !== 'full_name'
+  const count = name === 'house_count'
   const date = name === 'birthdate'
 
   return (
     <div className="profile-field">
-      <label htmlFor={id}>{label ?? config.label} {optional && <small>(optional)</small>}</label>
+      <label htmlFor={id}>{t(label ?? config.label)} {optional && <small>{t("(optional)")}</small>}</label>
       <div className="profile-input brand-input">
-        <Icon aria-hidden="true" />
-        <input id={id} type={date ? 'date' : 'text'} inputMode={count ? 'numeric' : undefined} autoComplete={config.autocomplete}
-        max={date ? currentLocalDate() : undefined} maxLength={date ? undefined : count ? 10 : name === 'preferred_language' ? 80 : name === 'farm_address' ? 250 : 150}
-        placeholder={config.placeholder && config.placeholder !== label ? config.placeholder : undefined}
+        {!date && <Icon aria-hidden="true" />}
+        {name === 'preferred_language' ? <LanguageSelect id={id} value={details[name]} disabled={disabled}
+          onChange={(value) => onChange(name, value)} /> : <input id={id} type={date ? 'date' : 'text'} max={date ? currentLocalDate() : undefined} inputMode={count ? 'numeric' : undefined} autoComplete={config.autocomplete}
+        maxLength={date || count ? 10 : name === 'farm_address' ? 250 : 150}
+        placeholder={config.placeholder && config.placeholder !== label ? t(config.placeholder) : undefined}
         required={!optional} disabled={disabled}
         value={details[name]} aria-invalid={error ? true : undefined} aria-describedby={error ? id + '-error' : undefined}
-          onChange={(event) => onChange(name, event.target.value)} />
+          onChange={(event) => onChange(name, event.target.value)} />}
       </div>
-      {error && <span className="profile-field-error" id={id + '-error'}>{error}</span>}
+      {error && <span className="profile-field-error" id={id + '-error'}>{t(error)}</span>}
     </div>
   )
 }
 
-export default function ProfileFields({ includeName = true, ...props }: ProfileFieldProps & { includeName?: boolean }) {
+export default function ProfileFields({ names, ...props }: ProfileFieldProps & { names: (keyof AccountProfileInput)[] }) {
   return (
     <div className="profile-fields">
-      {(Object.keys(fields) as (keyof AccountProfileInput)[]).filter((name) => includeName || name !== 'full_name')
-        .map((name) => <ProfileField key={name} name={name} {...props} />)}
+      {names.map((name) => <ProfileField key={name} name={name} {...props} />)}
     </div>
   )
 }

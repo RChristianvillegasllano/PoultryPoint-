@@ -65,8 +65,8 @@ class ProfileDetails(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     full_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
-    birthdate: date
-    location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    birthdate: date | None = None
+    location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)] | None = None
     farm_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=150)] | None = None
 
     farm_address: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] | None = None
@@ -88,8 +88,6 @@ class ProfileDetails(BaseModel):
 
 
 class RegistrationRequest(AccountContact, ProfileDetails):
-    birthdate: date | None = None
-    location: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)] | None = None
     password: SecretStr = Field(min_length=8, max_length=128)
 
     @field_validator("password")
@@ -336,10 +334,8 @@ def update_account(
         with Session(engine) as session, session.begin():
             user = session_user(session, condition)
             user.full_name = details.full_name
-            user.birthdate = details.birthdate
-            user.location = details.location
             user.farm_name = details.farm_name
-            for field in ("farm_address", "house_count", "cage_count", "preferred_language"):
+            for field in ("birthdate", "location", "farm_address", "house_count", "cage_count", "preferred_language"):
                 if field in details.model_fields_set:
                     setattr(user, field, getattr(details, field))
             response.headers["Cache-Control"] = "no-store"
